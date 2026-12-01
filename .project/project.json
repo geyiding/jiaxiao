@@ -1,0 +1,31 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "project_id": "m_srch",
+  "name": "驾校教练模拟器",
+  "author": {
+    "id": "1534563900"
+  },
+  "entry": "main.lua",
+  "version": "1.0.0",
+  "description": {
+    "short": "驾校教练模拟器",
+    "long": "一款以驾校教练为题材的模拟游戏。"
+  },
+  "taptap_publish": {
+    "title": "驾校教练模拟器",
+    "description": "",
+    "category": "simulation",
+    "screen_orientation": "portrait",
+    "collection_type": "simulation",
+    "trial_note": "",
+    "app_platforms": "1,2",
+    "app_id": 1117976,
+    "developer_id": 393565,
+    "miniapp_id": "tapmctpxrfpeoswzfx"
+  },
+  "assets": {
+    "icon": "",
+    "screenshots": [],
+    "promotional_image": ""
+  }
+}
