@@ -1,43 +1,112 @@
 -- Drive.lua
--- 一节练车 / 一场考试的驾驶模拟（纯逻辑，不碰 UI）。
---
--- 世界坐标：s = 沿路前进方向（米），x = 横向（米，0 = 路中，右为正），h = 离地高度（米）。
--- car.s 是「车头」位置。考点的 e.s 是障碍物（雪糕筒 / 大鹅）位置，剩余距离 = e.s - car.s。
---
--- 碰撞设计（一维即可，车始终在路中间直行）：
---   ┌─────────────┐  e.s
---   │ 雪糕筒 / 鹅  │ ← 障碍物所在的那一排
---   └─────────────┘
---        ↑ remaining = e.s - car.s
---   ┌─────────────┐  car.s（车头）
---   │   教练车     │  长 4.5m
---   └─────────────┘
---   remaining ≤ 0 且车还在动 → 撞车；车速归零且 remaining > 0 → 停住，按「谁让它停的」判定。
---   边界：刚好贴着停（remaining 0~0.05）算停住；副刹提前把车停在决策点之外 → 不判定，松开后继续开。
+-- 一节练车 / 一场考试的驾驶模拟（纯逻辑，支持 v0.1 兼容事件 + v0.2~v0.5 142条问题表驱动 + 7种教练手段 + 科目二正俯视 + 灯光模拟）。
 
 local Config = require("game/Config")
 local Student = require("game/Student")
+local Problems = require("game/Problems")
+local Director = require("game/Director")
+local Audio = require("game/Audio")
 
 local Drive = {}
 Drive.__index = Drive
 
-local min, max, random = math.min, math.max, math.random
+local min, max, abs, random, sin, cos = math.min, math.max, math.abs, math.random, math.sin, math.cos
 
 local PARTICLES = 96
-local FLOATERS = 10
+local FLOATERS = 12
 
-function Drive.New(student, kind, plan, listener)
+local PHASE_MAP = {
+    line         = "cruise",
+    goose        = "hazard",
+    intersection = "junction",
+    lane_change  = "lane",
+    bus_stop     = "hazard",
+    night_road   = "night",
+    park_exit    = "exit",
+    reverse_bay  = "sub2",
+    parallel     = "sub2",
+    slope        = "sub2",
+    scurve       = "sub2",
+}
+
+local function contains(tbl, val)
+    if not tbl then return false end
+    for _, v in ipairs(tbl) do
+        if v == val then return true end
+    end
+    return false
+end
+
+function Drive.New(student, kind, plan, listener, opts)
     local d = setmetatable({}, Drive)
+    opts = opts or {}
     d.student = student
-    d.kind = kind                     -- "lesson" | "exam"
+    d.kind = kind
     d.exam = kind == "exam"
+    d.modeType = opts.mode or "sub3"          -- "sub3" | "sub2"
+    d.tier = opts.tier or (student and student.tier) or 1
+    d.bonuses = opts.bonuses or {}
+    d.remindedCat = opts.remindedCat
+    d.v2Enabled = opts.v2Enabled == true      -- 完整问题表驱动开关（兼容旧 test_logic）
     d.plan = plan
-    d.listener = listener             -- function(key, event)
+    d.listener = listener
+    d.director = opts.director or Director.New(d.tier, d.exam, d.modeType, d.remindedCat)
+
     d.nextIdx = 1
-    d.cur = nil                       -- 正在处理的考点
-    d.prev = nil                      -- 正在退场的考点
-    d.car = { s = 0, v = 0, a = 0, pitch = 0, brakeLight = 0 }
-    d.mode = "cruise"                 -- cruise / gas / coast / soft / hard / hold
+    d.cur = nil
+    d.prev = nil
+    d.car = {
+        s = 0, v = 0, a = 0, pitch = 0, brakeLight = 0,
+        x = 0, yaw = 0, steerBias = 0, coachSteer = 0, prevCoachSteer = 0,
+        onSlope = false, rollingBack = false, stalled = false,
+    }
+    d.dash = {
+        rpm = 900,
+        gear = 2,
+        handbrakeOn = false,
+        seatbeltOff = false,
+        blinker = "none",          -- "none" | "left" | "right"
+        lights = "off",            -- "off" | "low" | "high" | "fog"
+        doorOpen = false,
+        wiperOn = false,
+        phoneOnDash = false,
+        sunGlare = false,
+    }
+    d.mirror = {
+        misaligned = false,
+        rearCarDist = 18,
+        rearHonking = false,
+        ebikeRight = false,
+        ambulance = false,
+    }
+    d.env = {
+        weather = opts.weather or "sunny",    -- "sunny" | "rain" | "fog" | "night"
+        signal = "green",                     -- "green" | "yellow" | "red"
+        crosswalk = false,
+        schoolZone = false,
+        curve = 0,
+    }
+    d.subject2 = {
+        active = (d.modeType == "sub2" and d.v2Enabled),
+        maneuver = "reverse_bay",
+        carX = -1.8, carY = -6.5, carYaw = 0,
+        bayX = 1.6, bayY = 0,
+        progress = 0,
+        clearance = 0.65,
+        slopeHold = 0,
+    }
+    d.lightSim = {
+        active = opts.lightSim == true,
+        idx = 0,
+        prompt = nil,
+        timer = 0,
+        maxTimer = 5.0,
+        resolved = false,
+        passedCount = 0,
+        total = #Config.LIGHT_SIM_PROMPTS,
+    }
+
+    d.mode = "cruise"
     d.holdT = 0
     d.coachBrake = false
     d.time = 0
@@ -51,7 +120,16 @@ function Drive.New(student, kind, plan, listener)
     d.flashColor = Config.PAL.bad
     d.airbag = 0
     d.crashed = false
-    d.stats = { perfect = 0, self = 0, yell = 0, save = 0, early = 0, grab = 0, crash = 0 }
+    d.examScore = 100
+    d.passThreshold = (d.modeType == "sub2") and 80 or 90
+    d.crossLessonBatteryDead = false
+
+    d.activeProblems = {}
+    d.statuses = {}               -- [id] = remainingTime
+    d.problemSpawnCd = 1.1
+    d.murphyUsed = 0
+
+    d.stats = { perfect = 0, self = 0, yell = 0, point = 0, doit = 0, save = 0, early = 0, grab = 0, crash = 0 }
     d.particles = {}
     for i = 1, PARTICLES do d.particles[i] = { active = false } end
     d.floaters = {}
@@ -59,15 +137,24 @@ function Drive.New(student, kind, plan, listener)
     d.banner = { text = nil, sub = nil, color = nil, t = 0, max = 1 }
     d.kmh = 0
     d.kmhText = "0"
+
+    -- 跨节连锁：上一节 M05 忘关灯导致亏电打不着火
+    if d.v2Enabled and opts.batteryDead then
+        d:ActivateProblem(Problems.BY_ID["A05"], true)
+    end
+    -- 灯光模拟先导
+    if d.lightSim.active then
+        d:AdvanceLightSim()
+    end
+
     d:Spawn(Config.FIRST_SPAWN)
     student:SetFoot(Student.GAS, 0.3)
     student:Say(d.exam and Config.LINES.exam or Config.LINES.start, 1.4)
-    print(string.format("[Drive] New %s plan=%d events", kind, #plan))
     return d
 end
 
 ---------------------------------------------------------------------------
--- 特效池（预分配，不在每帧建表）
+-- 特效池（零帧内分配）
 ---------------------------------------------------------------------------
 function Drive:Particle(kind, x, s, h, vx, vs, vh, life, color, size)
     for _, p in ipairs(self.particles) do
@@ -103,7 +190,167 @@ function Drive:Banner(text, colorKey, sub, dur)
 end
 
 ---------------------------------------------------------------------------
--- 考点
+-- 问题表驱动核心（v0.2~v0.5）
+---------------------------------------------------------------------------
+function Drive:StatusMultForPhase(phase)
+    local m = 1.0
+    if self.statuses["K03"] then m = m * 1.8 end
+    if self.statuses["K01"] and phase == "cruise" then m = m * 1.5 end
+    if self.statuses["A03"] and (phase == "lane" or phase == "turn" or phase == "exit") then m = m * 2.0 end
+    return m
+end
+
+function Drive:HasActiveProblem(pid)
+    for _, ap in ipairs(self.activeProblems) do
+        if ap.id == pid then return true end
+    end
+    return false
+end
+
+local function syncDashFromProblem(self, prob, active)
+    local id = prob.id
+    local on = active
+    if id == "A01" or id == "M07" then self.dash.seatbeltOff = on
+    elseif id == "B03" or id == "H04" or id == "M02" then self.dash.handbrakeOn = (id == "B03") and on or false
+    elseif id == "A04" then self.dash.doorOpen = on
+    elseif id == "A10" or id == "K03" then self.dash.phoneOnDash = on
+    elseif id == "A03" then self.mirror.misaligned = on
+    elseif id == "E08" then self.dash.blinker = on and "left" or "none"
+    elseif id == "B04" or id == "E07" or id == "G01" or id == "H03" then
+        if on then self.dash.blinker = "none" end
+    elseif id == "J01" or id == "M05" then
+        self.dash.lights = (id == "J01") and (on and "off" or "low") or (on and "high" or "off")
+    elseif id == "J02" or id == "J06" then
+        self.dash.lights = on and "high" or "low"
+    elseif id == "J07" or id == "L08" or id == "L12" then
+        if on and id == "L12" then self.env.weather = "rain" end
+        self.dash.wiperOn = not on
+    elseif id == "K13" then
+        self.dash.sunGlare = on
+    elseif id == "L07" or id == "F10" or id == "D06" or id == "G10" then
+        self.mirror.rearHonking = on
+        if on then Audio.Play("horn", 0.4) end
+    elseif id == "E10" or id == "F11" or id == "M04" then
+        self.mirror.ebikeRight = on
+    elseif id == "L10" then
+        self.mirror.ambulance = on
+        if on then Audio.Play("horn", 0.5) end
+    elseif id == "I09" then
+        self.car.onSlope = on
+        self.car.rollingBack = on
+    end
+end
+
+function Drive:ActivateProblem(prob, forceImmediate)
+    if not prob or self:HasActiveProblem(prob.id) then return nil end
+    local leadBonus = self.bonuses.leadBonus or 0
+    local tierDef = self.director.tierDef
+    local baseLead = forceImmediate and 0.1 or ((tierDef.lead or 1.0) * (prob.tell.lead or 1.0) + leadBonus)
+    local isFake = (not self.exam) and (random() < (tierDef.fake or 0) * (prob.fake or 0.15) * 4)
+    local ap = {
+        id = prob.id,
+        def = prob,
+        state = "tell",               -- tell -> active -> resolved
+        tellT = baseLead,
+        activeT = 0,
+        window = prob.fatal and 2.6 or 3.4,
+        fake = isFake,
+        yellT = -1,
+        pointT = -1,
+        resolved = false,
+    }
+    self.activeProblems[#self.activeProblems + 1] = ap
+    self.student:MarkSeen(prob.id)
+    syncDashFromProblem(self, prob, true)
+    -- 视觉与语音预警
+    self.student:Say(prob.line, 1.8)
+    if prob.tell.ch == "face" or prob.tell.ch == "voice" then
+        self.student:SetFace(prob.fatal and "panic" or "nervous", 1.8)
+    elseif prob.tell.ch == "foot" then
+        self.student:SetFoot(prob.id == "D01" and Student.GAS or 1.5, 0.2, true)
+    elseif prob.tell.ch == "hand" then
+        self.car.steerBias = (random() < 0.5 and -1 or 1) * 0.42
+    end
+    return ap
+end
+
+function Drive:ResolveProblem(ap, method, success)
+    if not ap or ap.resolved then return end
+    ap.resolved = true
+    ap.state = "resolved"
+    local prob = ap.def
+    syncDashFromProblem(self, prob, false)
+    self.car.steerBias = 0
+    self.car.rollingBack = false
+
+    if prob.isStatus and not success then
+        self.statuses[prob.id] = 6.0
+    end
+
+    if success then
+        self.director:NoteSave(self.time)
+        if method == "yell" or method == "point" or method == "self" then
+            self.student:GainMastery(prob.id, method == "self" and 0.35 or 0.25)
+            self.stats[method] = (self.stats[method] or 0) + 1
+            self:Banner(prob.name .. " 已化解", "good", "+熟练度", 1.1)
+            Audio.Play("ding", 0.55)
+        elseif method == "doit" then
+            self.student:AddProblemDep(prob.id, 1)
+            self.stats.doit = (self.stats.doit or 0) + 1
+            self:Banner("代劳：" .. prob.name, "warn", "她没学会", 1.1)
+            Audio.Play("click", 0.5)
+        else
+            self.stats.save = (self.stats.save or 0) + 1
+            self:Banner("稳住：" .. prob.name, "perfect", method == "steer" and "修正方向" or "及时拉刹", 1.1)
+            Audio.Play("ding", 0.5)
+        end
+        self.director:RecordTimeline(self.time, prob, method, "成功化解")
+    else
+        -- 没救住：扣分/加压/连锁
+        self.student:AddTension(prob.fatal and 20 or 10)
+        if self.exam then
+            self.examScore = max(0, self.examScore - (prob.deduct or 0))
+            if prob.exam == "fail" then
+                self.crashed = true
+                self:Banner("考试不合格：" .. prob.name, "bad", "扣100分", 1.6)
+            elseif (prob.deduct or 0) > 0 then
+                self:Banner("扣" .. prob.deduct .. "分 · " .. prob.name, "warn", "注意细节", 1.3)
+            end
+        else
+            self:Banner("失误：" .. prob.name, prob.fatal and "bad" or "warn", prob.line, 1.3)
+        end
+        if prob.fatal then Audio.Play("crash", 0.6) else Audio.Play("horn", 0.45) end
+        self.director:RecordTimeline(self.time, prob, "miss", prob.line)
+
+        -- 触发连锁反应
+        local chains = self.director:EvaluateChains(self, prob.id, "miss")
+        for _, cid in ipairs(chains) do
+            local cp = Problems.BY_ID[cid]
+            if cp then self:ActivateProblem(cp, false) end
+        end
+    end
+end
+
+function Drive:AdvanceLightSim()
+    local ls = self.lightSim
+    ls.idx = ls.idx + 1
+    if ls.idx > ls.total then
+        ls.active = false
+        ls.resolved = true
+        self:Banner("灯光模拟结束", "good", ls.passedCount .. "/" .. ls.total .. " 正确", 1.4)
+        return
+    end
+    local p = Config.LIGHT_SIM_PROMPTS[ls.idx]
+    ls.prompt = p
+    ls.timer = ls.maxTimer
+    ls.studentWrong = random() < (self.exam and 0.45 or 0.55)
+    self.dash.lights = ls.studentWrong and p.wrong or p.expect
+    self.student:Say(p.text, 2.0)
+    Audio.Play("ding", 0.5)
+end
+
+---------------------------------------------------------------------------
+-- 考点生成与旧逻辑兼容
 ---------------------------------------------------------------------------
 function Drive:Spawn(ahead)
     local kind = self.plan[self.nextIdx]
@@ -116,9 +363,46 @@ function Drive:Spawn(ahead)
         x = 0, fade = 1, fly = false, fh = 0, fvh = 0, walk = 0, honkT = 0,
     }
     if kind == "goose" then e.x = -4.6 end
+    if kind == "intersection" then
+        self.env.signal = (random() < 0.65) and "red" or "yellow"
+        self.env.crosswalk = true
+    else
+        self.env.signal = "green"
+        self.env.crosswalk = false
+    end
+    if self.modeType == "sub2" and self.v2Enabled then
+        self.subject2.active = true
+        self.subject2.maneuver = kind
+        self.subject2.progress = 0
+        self.subject2.carX = (kind == "reverse_bay") and -1.8 or -1.2
+        self.subject2.carY = -6.0
+        self.subject2.carYaw = 0
+        self.car.onSlope = (kind == "slope")
+    else
+        self.car.onSlope = false
+    end
     self.nextIdx = self.nextIdx + 1
     self.cur = e
-    print(string.format("[Drive] Spawn #%d %s at s=%.1f", e.idx, kind, e.s))
+
+    -- 完整问题表驱动：为当前阶段抽选问题
+    if self.v2Enabled then
+        local phase = PHASE_MAP[kind] or "cruise"
+        if self.exam and self.murphyUsed == 0 and self.nextIdx > 2 then
+            self.murphyUsed = 1
+            self:ActivateProblem(self.director:PickMurphyProblem(self), false)
+        elseif self.exam and self.nextIdx > #self.plan and self.murphyUsed < 2 then
+            self.murphyUsed = 2
+            self:ActivateProblem(self.director:PickExamSpecial("exit"), false)
+        elseif self.director:ShouldTriggerClimax(self) then
+            local p1 = self.director:PickNext(self, phase, true)
+            local p2 = self.director:PickNext(self, "cruise", true)
+            if p1 then self:ActivateProblem(p1, false) end
+            if p2 then self:ActivateProblem(p2, false) end
+        else
+            local picked = self.director:PickNext(self, phase, false)
+            if picked then self:ActivateProblem(picked, false) end
+        end
+    end
 end
 
 function Drive:Remaining()
@@ -138,7 +422,6 @@ local function decide(self, e)
     e.state = "decided"
     e.intent = st:Roll()
     e.t = 0
-    print(string.format("[Drive] Decide #%d intent=%s skill=%.0f tension=%.0f p=%.2f", e.idx, e.intent, st.skill, st.tension, st:PSuccess()))
     if e.intent == "good" then
         st:SetFoot(Student.BRAKE, 0.12)
         st:SetFace("focus", 1.0)
@@ -150,7 +433,7 @@ local function decide(self, e)
         st:SetFoot(1.7, 0.0)
         st:SetFace("hum", 1.0)
         e.actT = Config.GAS_DELAY
-    else -- freeze
+    else
         st:SetFoot(1.55, 0.0)
         e.actT = Config.FREEZE_DELAY
     end
@@ -189,6 +472,7 @@ local function stepIntent(self, e, dt, rem)
                 st:SetFace("panic", 3.0)
                 st:Say(Config.LINES.decideGas, 1.6)
                 self:Floater("轰!", -0.6, self.car.s - Config.CAR_LEN, 0.6, Config.PAL.bad, 26, 0.9)
+                Audio.Play("gas", 0.55)
             else
                 self.mode = "coast"
                 st:SetFoot(1.55, 0.0)
@@ -205,9 +489,9 @@ local function resolve(self, e, key)
     e.result = key
     self.stats[key] = (self.stats[key] or 0) + 1
     local info = Config.OUTCOMES[key]
-    print(string.format("[Drive] Resolve #%d %s intent=%s gap=%.2f", e.idx, key, tostring(e.intent), e.gap))
     if key == "crash" then
         self.crashed = true
+        self.examScore = 0
         self.car.v = 0
         self.mode = "hold"
         self.holdT = Config.HOLD_AFTER_CRASH
@@ -216,6 +500,8 @@ local function resolve(self, e, key)
         self.airbag = 1.3
         st:SetFace("dizzy", 1.6)
         st:SetFoot(1.5, 0.0)
+        Audio.Play("crash", 0.75)
+        self.director:RecordTimeline(self.time, { id = "CRASH", name = "撞车事故", deduct = 100, fatal = true }, "crash", e.kind)
         if e.kind == "goose" then
             st:Say(Config.LINES.crashGoose, 1.6)
             e.fly, e.fh, e.fvh = true, 0.3, 7
@@ -241,10 +527,13 @@ local function resolve(self, e, key)
         self.holdT = Config.HOLD_AFTER_STOP
         if key == "self" then
             st:SetFace("proud", 1.4); st:Say(Config.LINES.self, 1.4)
+            Audio.Play("ding", 0.45)
         elseif key == "yell" then
             st:SetFace("annoyed", 1.4); st:Say(Config.LINES.yellOk, 1.4)
+            Audio.Play("ding", 0.5)
         elseif key == "grab" then
             st:SetFace("annoyed", 1.6); st:Say(Config.LINES.grab, 1.6)
+            Audio.Play("brake", 0.45)
         else
             st:SetFace("nervous", 1.2); st:Say(Config.LINES.saved, 1.4)
         end
@@ -252,6 +541,8 @@ local function resolve(self, e, key)
         if key == "perfect" then
             self.shake = 0.5
             self.flash, self.flashColor = 0.35, Config.PAL.perfect
+            Audio.Play("perfect", 0.7)
+            self.director:NoteSave(self.time)
             for _ = 1, 16 do
                 self:Particle("spark", (random() - 0.5) * 2.4, e.s - e.gap * 0.5, 0.4, (random() - 0.5) * 6, (random() - 0.5) * 2,
                     2 + random() * 3, 0.8, Config.PAL.perfect, 1.3)
@@ -260,17 +551,100 @@ local function resolve(self, e, key)
         if e.kind == "goose" then e.honkT = 0.8 end
     end
     if e.coachSaved and key ~= "crash" then
-        e.gapText = string.format("%.1fm", max(0, e.gap))     -- 只在判定时格式化一次
+        e.gapText = string.format("%.1fm", max(0, e.gap))
     end
     self:Banner(info.banner, info.color, e.gapText, key == "perfect" and 1.6 or 1.3)
     if self.listener then self.listener(key, e) end
 end
 
 ---------------------------------------------------------------------------
--- 玩家操作（返回 true 表示生效）
+-- 7 种教练手段
 ---------------------------------------------------------------------------
+function Drive:GetYellOptions()
+    local target = nil
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved then target = ap; break end
+    end
+    if target then
+        local right = target.def.yellCmd or "刹车"
+        local w1 = (target.def.wrongCmds and target.def.wrongCmds[1]) or "加点油"
+        local w2 = (target.def.wrongCmds and target.def.wrongCmds[2]) or "打死"
+        return {
+            { cmd = right, correct = true,  problemId = target.id },
+            { cmd = w1,    correct = false, problemId = target.id },
+            { cmd = w2,    correct = false, problemId = target.id },
+        }
+    end
+    return {
+        { cmd = "刹车",   correct = true },
+        { cmd = "慢点",   correct = true },
+        { cmd = "加点油", correct = false },
+    }
+end
+
+function Drive:CastYell(cmd)
+    local st, e = self.student, self.cur
+    self.director:SetBusy("mouth", 0.8)
+    Audio.Play("yell", 0.55)
+
+    -- 检查是否命中灯光模拟
+    if self.lightSim.active and self.lightSim.prompt then
+        local p = self.lightSim.prompt
+        if cmd == "打灯" or cmd == "关灯" then
+            self.dash.lights = p.expect
+            self.lightSim.passedCount = self.lightSim.passedCount + 1
+            self:Banner("灯光正确！", "good", p.text, 0.9)
+            self:AdvanceLightSim()
+            return true
+        end
+    end
+
+    -- 优先查找精确匹配指令的活跃问题；若无精确匹配，再取首个支持喊话的活跃问题
+    local targetAp = nil
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved and contains(ap.def.fixes, "yell") and cmd ~= nil and cmd == ap.def.yellCmd then
+            targetAp = ap
+            break
+        end
+    end
+    if not targetAp then
+        for _, ap in ipairs(self.activeProblems) do
+            if not ap.resolved and contains(ap.def.fixes, "yell") then
+                targetAp = ap
+                break
+            end
+        end
+    end
+    if targetAp then
+        local isRight = (cmd == nil) or (cmd == targetAp.def.yellCmd)
+        st:AddTension(Config.YELL_TENSION)
+        local ok = isRight and (random() < st:YellOkChance(self.bonuses.yellBonus))
+        if ok then
+            self:ResolveProblem(targetAp, "yell", true)
+            return true
+        else
+            -- 喊错或吓慌了：连锁反应 D01
+            st:SetFace("panic", 2.0)
+            st:Say(Config.LINES.yellBad, 1.4)
+            self:ResolveProblem(targetAp, "yell", false)
+            if self.v2Enabled then
+                local chains = self.director:EvaluateChains(self, targetAp.id, "yell_fail")
+                for _, cid in ipairs(chains) do
+                    local cp = Problems.BY_ID[cid]
+                    if cp then self:ActivateProblem(cp, false) end
+                end
+            end
+            return true
+        end
+    end
+
+    -- 兜底走 v0.1 刹车喊停流程
+    return self:Yell()
+end
+
 function Drive:Yell()
     local st, e = self.student, self.cur
+    self.director:SetBusy("mouth", 0.8)
     local active = e and e.state == "decided" and not self:StudentBraking() and e.yellT < 0 and not e.yellOk
     if not active then
         st:AddTension(Config.YELL_TENSION * 0.5)
@@ -278,9 +652,8 @@ function Drive:Yell()
         st:Say(Config.LINES.yellOk, 1.2)
         return true
     end
-    local ok = random() < st:YellOkChance()
+    local ok = random() < st:YellOkChance(self.bonuses.yellBonus)
     st:AddTension(Config.YELL_TENSION)
-    print(string.format("[Drive] Yell #%d ok=%s tension=%.0f", e.idx, tostring(ok), st.tension))
     if ok then
         e.yellOk = true
         e.yellT = Config.YELL_REACT + st.tension * 0.004
@@ -288,7 +661,6 @@ function Drive:Yell()
         st:SetFace("nervous", 1.0)
         st:Say(Config.LINES.yellOk, 1.2)
     else
-        -- 被吼慌了：一脚油门
         e.intent = "gas"
         e.actT = 0.25
         st:SetFace("panic", 2.0)
@@ -299,20 +671,204 @@ end
 
 function Drive:Calm()
     local st = self.student
-    st:AddTension(-Config.CALM_TENSION)
+    self.director:SetBusy("mouth", 0.6)
+    st:AddTension(-(Config.CALM_TENSION + (self.bonuses.calmBonus or 0)))
     st:SetFace("happy", 1.0)
     st:Say(Config.LINES.calm, 1.0)
+    Audio.Play("calm", 0.55)
+    -- 清除心理紧张类问题
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved and contains(ap.def.fixes, "calm") then
+            self:ResolveProblem(ap, "self", true)
+        end
+    end
+    return true
+end
+
+--- 抢方向盘（手部持续拖动 -1..1）
+function Drive:SetCoachSteer(norm)
+    norm = max(-1, min(1, norm or 0))
+    local delta = abs(norm - self.car.prevCoachSteer)
+    self.car.prevCoachSteer = self.car.coachSteer
+    self.car.coachSteer = norm
+    if abs(norm) > 0.12 then
+        self.director:SetBusy("hand", 0.5)
+        -- 抢太猛触发 G03/K01 连锁
+        if self.v2Enabled and delta > 0.85 then
+            self.student:AddTension(8)
+            self.shake = max(self.shake, 0.35)
+            local chains = self.director:EvaluateChains(self, "STEER", "steer_over")
+            for _, cid in ipairs(chains) do
+                local cp = Problems.BY_ID[cid]
+                if cp then self:ActivateProblem(cp, false) end
+            end
+        end
+        for _, ap in ipairs(self.activeProblems) do
+            if not ap.resolved and contains(ap.def.fixes, "steer") then
+                self:ResolveProblem(ap, "steer", true)
+                break
+            end
+        end
+    end
+end
+
+--- 拉手刹（手部 0.5s）
+function Drive:PullHandbrake()
+    self.director:SetBusy("hand", 0.5)
+    Audio.Play("handbrake", 0.65)
+    self.dash.handbrakeOn = not self.dash.handbrakeOn
+
+    -- 车速快时急拉手刹 = 搞笑甩尾
+    if self.car.v > 4.5 then
+        self.shake = 0.7
+        self.car.yaw = (random() < 0.5 and -1 or 1) * 0.28
+        self.student:AddTension(15)
+        self.student:SetFace("panic", 1.5)
+        self.student:Say("教练拉手刹漂移啦！", 1.5)
+        self:Banner("高速拉手刹甩尾！", "bad", "紧张+15", 1.2)
+        return false
+    end
+
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved and contains(ap.def.fixes, "handbrake") then
+            self:ResolveProblem(ap, "handbrake", true)
+            return true
+        end
+    end
+    self:Banner("手刹已拉紧", "good", "防溜车", 0.9)
+    return true
+end
+
+--- 指点（手部 1.0s，不出声提醒，紧张不涨，0.8s 生效）
+function Drive:PointAt(target)
+    self.director:SetBusy("hand", 1.0)
+    Audio.Play("click", 0.45)
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved and (contains(ap.def.fixes, "point") or ap.def.tell.ch == target or ap.def.pointTarget == target) then
+            ap.pointT = 0.8
+            self:Banner("指点提醒", "good", target == "mirror" and "看后视镜" or (target == "dash" and "看仪表盘" or "看前方路况"), 0.9)
+            return true
+        end
+    end
+    return false
+end
+
+--- 代劳（手部 0.5s，立即修复开关，考试锁死，不涨熟练度且增加依赖）
+function Drive:DoIt(switchId)
+    if self.exam then
+        self:Floater(Config.LINES.examDoitLock, 0, self.car.s + 3, 1.5, Config.PAL.warn, 20, 1.1)
+        Audio.Play("horn", 0.35)
+        return false
+    end
+    self.director:SetBusy("hand", 0.5)
+    Audio.Play("click", 0.55)
+
+    -- 灯光模拟直接代操作
+    if switchId == "lights" and self.lightSim.active and self.lightSim.prompt then
+        local p = self.lightSim.prompt
+        self.dash.lights = p.expect
+        self.lightSim.passedCount = self.lightSim.passedCount + 1
+        self:Banner("代劳切灯", "warn", p.text, 0.9)
+        self:AdvanceLightSim()
+        return true
+    end
+
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved and (ap.def.switchId == switchId or contains(ap.def.fixes, "doit")) then
+            if not switchId or ap.def.switchId == switchId then
+                self:ResolveProblem(ap, "doit", true)
+                return true
+            end
+        end
+    end
+
+    -- 自由拨开关兜底
+    if switchId == "blinker" then self.dash.blinker = (self.dash.blinker == "none") and "left" or "none"
+    elseif switchId == "lights" then self.dash.lights = (self.dash.lights == "off") and "low" or "off"
+    elseif switchId == "wiper" then self.dash.wiperOn = not self.dash.wiperOn
+    elseif switchId == "seatbelt" then self.dash.seatbeltOff = false
+    elseif switchId == "handbrake" then self.dash.handbrakeOn = false
+    elseif switchId == "phone" then self.dash.phoneOnDash = false
+    elseif switchId == "visor" then self.dash.sunGlare = false
+    end
     return true
 end
 
 ---------------------------------------------------------------------------
--- 每帧
+-- 每帧更新
 ---------------------------------------------------------------------------
 function Drive:Update(dt)
     if self.done then return end
     self.time = self.time + dt
+    self.director:Update(dt)
     local car, st = self.car, self.student
     local e = self.cur
+
+    -- 灯光模拟倒计时
+    if self.lightSim.active and self.lightSim.prompt then
+        self.lightSim.timer = self.lightSim.timer - dt
+        if self.lightSim.timer <= 0 then
+            if self.dash.lights == self.lightSim.prompt.expect then
+                self.lightSim.passedCount = self.lightSim.passedCount + 1
+            else
+                if self.exam then self.examScore = max(0, self.examScore - 10) end
+                self:Banner("灯光未按指令操作", "bad", self.exam and "扣10分" or "注意听题", 1.1)
+            end
+            self:AdvanceLightSim()
+        end
+    end
+
+    -- 活跃问题表驱动推进
+    for _, ap in ipairs(self.activeProblems) do
+        if not ap.resolved then
+            if ap.pointT >= 0 then
+                ap.pointT = ap.pointT - dt
+                if ap.pointT < 0 then
+                    self:ResolveProblem(ap, "point", true)
+                end
+            elseif ap.state == "tell" then
+                ap.tellT = ap.tellT - dt
+                if ap.tellT <= 0 then
+                    if ap.fake then
+                        ap.resolved = true
+                        ap.state = "resolved"
+                        syncDashFromProblem(self, ap.def, false)
+                        self:Banner("虚惊一场！她自己改了", "good", ap.def.name, 1.0)
+                    else
+                        ap.state = "active"
+                        ap.activeT = 0
+                    end
+                end
+            elseif ap.state == "active" then
+                ap.activeT = ap.activeT + dt
+                if ap.def.id == "I09" then
+                    car.v = max(-3.0, car.v - 2.2 * dt)
+                end
+                if ap.activeT >= ap.window then
+                    self:ResolveProblem(ap, "miss", false)
+                end
+            end
+        end
+    end
+    -- 清理已完成的问题
+    for i = #self.activeProblems, 1, -1 do
+        if self.activeProblems[i].resolved then
+            table.remove(self.activeProblems, i)
+        end
+    end
+    for k, remT in pairs(self.statuses) do
+        if remT - dt <= 0 then self.statuses[k] = nil else self.statuses[k] = remT - dt end
+    end
+
+    -- 副刹占脚 & 解掉致命制动问题
+    if self.coachBrake then
+        self.director:SetBusy("foot", 0.3)
+        for _, ap in ipairs(self.activeProblems) do
+            if not ap.resolved and contains(ap.def.fixes, "brake") and ap.state == "active" then
+                self:ResolveProblem(ap, "brake", true)
+            end
+        end
+    end
 
     -- 考点：接近 → 做决定 → 执行
     local rem = self:Remaining()
@@ -322,17 +878,18 @@ function Drive:Update(dt)
     if e and e.state == "decided" then
         e.t = e.t + dt
         stepIntent(self, e, dt, rem)
-        -- 副刹介入的归属：她已经在刹 → 不算你的；她本来能停 → 抢刹；她要出事 → 救场
         if self.coachBrake and not e.coachSaved and not e.coachGrab and not self:StudentBraking() and e.yellT < 0 then
             if (e.intent == "good" or e.intent == "late") then
                 e.coachGrab = true
-                print("[Drive] Coach grab (she could stop)")
             else
                 e.coachSaved = true
-                print("[Drive] Coach save")
             end
         end
     end
+
+    -- 雨天刹车距离 +30%（GDD §14.7）
+    local wetFactor = (self.env.weather == "rain") and 0.77 or 1.0
+    local coachDecel = (Config.COACH_DECEL + (self.bonuses.brakeDecelBonus or 0)) * wetFactor
 
     -- 车辆加速度
     local a
@@ -354,22 +911,46 @@ function Drive:Update(dt)
             end
         end
     elseif self.coachBrake then
-        a = -Config.COACH_DECEL
+        a = -coachDecel
     elseif self.mode == "gas" then
         a = Config.GAS_ACCEL
     elseif self.mode == "coast" then
         a = -Config.COAST_DECEL
     elseif self.mode == "soft" then
-        a = -Config.SOFT_DECEL
+        a = -Config.SOFT_DECEL * wetFactor
     elseif self.mode == "hard" then
-        a = -Config.HARD_DECEL
-    else -- cruise
+        a = -Config.HARD_DECEL * wetFactor
+    else
         if car.v < Config.CRUISE then a = Config.CRUISE_ACCEL
         else a = 0; car.v = Config.CRUISE end
     end
     car.a = a
     car.v = min(Config.V_MAX, max(0, car.v + a * dt))
     car.s = car.s + car.v * dt
+
+    -- 横向偏移 & 方向盘纠偏
+    local netSteer = car.steerBias + car.coachSteer * 0.9
+    car.x = max(-1.6, min(1.6, car.x + netSteer * (car.v * 0.14) * dt))
+    if abs(netSteer) < 0.08 then
+        car.x = car.x * max(0, 1 - dt * 1.8)
+    end
+    car.yaw = car.yaw + (netSteer * 0.35 - car.yaw) * min(1, dt * 6)
+
+    -- 科目二正俯视坐标推进
+    if self.subject2.active and self.cur then
+        local prog = max(0, min(1, 1 - (self.cur.s - car.s) / Config.SPAWN_AHEAD))
+        self.subject2.progress = prog
+        self.subject2.carY = -5.5 + prog * 6.5
+        self.subject2.carX = (car.x * 0.8) + sin(prog * 3.14) * (1 - abs(car.coachSteer)) * 0.9
+        self.subject2.carYaw = car.yaw + (self.subject2.maneuver == "reverse_bay" and prog * 1.1 or 0)
+        self.subject2.clearance = max(0.05, 0.72 - abs(self.subject2.carX - 0.5) * 0.35)
+    end
+
+    -- 仪表转速与挡位更新
+    self.dash.rpm = math.floor(850 + (car.v / Config.V_MAX) * 3200 + (self.mode == "gas" and 1200 or 0))
+    if car.v <= 0.2 then self.dash.gear = self.subject2.maneuver == "reverse_bay" and "R" or 1
+    elseif car.v < 5.5 then self.dash.gear = 2
+    else self.dash.gear = 3 end
 
     -- 判定：撞 / 停
     e = self.cur
@@ -397,19 +978,17 @@ function Drive:Update(dt)
         self.endT = self.endT - dt
         if self.endT < 0 then
             self.done = true
-            print("[Drive] Done " .. self.kind)
         end
     end
 
-    -- 子弹时间：她没在刹、你也没踩，而副刹余量快没了
+    -- 子弹时间
     self.slowTarget = 1
     e = self.cur
     if e and e.state == "decided" and not self.coachBrake and not self:StudentBraking() and e.yellT < 0 then
-        local u = (e.s - car.s) - brakeDist(car.v, Config.COACH_DECEL)
+        local u = (e.s - car.s) - brakeDist(car.v, coachDecel)
         if u < Config.SLOWMO_U and car.v > Config.SLOWMO_V then self.slowTarget = Config.SLOWMO_SCALE end
     end
 
-    -- 表现：车身俯仰、尾灯、排气
     local targetPitch = -a * 0.018
     car.pitch = car.pitch + (targetPitch - car.pitch) * min(1, dt * 8)
     local braking = (self.coachBrake or self:StudentBraking() or self.mode == "hold") and 1 or 0
@@ -429,7 +1008,7 @@ function Drive:Update(dt)
     self:UpdateFx(dt)
     local idle = not (self.cur and self.cur.state == "decided")
     if self.mode == "hold" then idle = false end
-    st:Update(dt, idle)
+    st:Update(dt, idle, self.bonuses.tensionDecayBonus)
     if idle and self.mode == "cruise" then st:IdleFace() end
 end
 
