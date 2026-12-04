@@ -1,45 +1,109 @@
 -- Game.lua
--- 整局状态机：
---   intro（学员卡）→ drive（练车第 N 节）→ lessonEnd（本节小结）→ … → drive（考试）→ final（拿证 / 挂科）
+-- 整局状态机（v0.2~v0.5 完整版）：
+--   school（驾校经营主页）→ intro（学员卡）→ drive（练车第1~3节：科三/科二/灯光模拟）
+--     → lessonEnd → preExam（考前叮嘱）→ drive（考试）→ final（拿证/挂科 + 翻车时间线）
 --   任何时候血压 ≥ BP_MAX → faint（教练气晕）
--- UI 只读这里的数据；数据变化时 MarkDirty()，UI 下一帧只刷新变化的字段。
+-- 兼容 v0.1：Game.Init() 默认准备好王阿姨，调用 Game.StartLesson() 即可直接开练。
 
 local Config = require("game/Config")
 local Student = require("game/Student")
 local Drive = require("game/Drive")
+local School = require("game/School")
+local SaveManager = require("game/SaveManager")
+local Audio = require("game/Audio")
+local UpdateNotes = require("data/UpdateNotes")
 
 local Game = {}
 
-function Game.Init()
+local LESSON_PLANS = {
+    sub3 = {
+        { "line", "intersection", "goose", "lane_change" },
+        { "bus_stop", "intersection", "line", "park_exit" },
+        { "night_road", "intersection", "goose", "park_exit" },
+    },
+    sub2 = {
+        { "reverse_bay", "parallel", "slope", "scurve" },
+        { "slope", "reverse_bay", "scurve", "parallel" },
+        { "reverse_bay", "slope", "parallel", "scurve" },
+    },
+}
+
+local EXAM_PLANS = {
+    sub3 = { "intersection", "lane_change", "night_road", "park_exit" },
+    sub2 = { "reverse_bay", "parallel", "slope", "scurve" },
+}
+
+function Game.Init(opts)
+    opts = opts or {}
     Game.listeners = Game.listeners or {}
     Game.clock = 0
+    Game.prefs = SaveManager.LoadPrefs()
+    Audio.Init(Game.prefs)
+    Game.school = opts.schoolState or School.New(SaveManager.PeekLocal())
+    School.SyncLevel(Game.school)
     Game.Reset()
+    if opts.startInSchool then
+        Game.state = "school"
+        Game.dirty = true
+    end
+end
+
+function Game.StartupSync(onDone)
+    SaveManager.StartupSync(function(kind, loadedState)
+        if kind == "cloud_fail" then
+            Game.cloudFailOpen = true
+            Game.dirty = true
+            Game.Emit("state")
+            if onDone then onDone(kind) end
+            return
+        end
+        Game.cloudFailOpen = false
+        if loadedState then
+            Game.school = School.New(loadedState)
+            School.SyncLevel(Game.school)
+            Game.Reset()
+            Game.state = "school"
+            Game.dirty = true
+            Game.Emit("state")
+        end
+        if onDone then onDone(kind) end
+    end)
 end
 
 function Game.Reset()
-    Game.student = Student.New(Config.STUDENT)
+    local sKey = (Game.school and Game.school.selectedStudent) or Config.STUDENT
+    local tier = (Game.school and Game.school.selectedTier) or 1
+    local savedMastery = Game.school and Game.school.mastery and Game.school.mastery[sKey]
+    Game.student = Student.New(sKey, savedMastery, tier)
     Game.state = "intro"
+    Game.mode = (Game.school and Game.school.selectedMode) or "sub3"
+    Game.tier = tier
     Game.lesson = 0
     Game.exam = false
     Game.drive = nil
     Game.bp = Config.BP_START
-    Game.tea = Config.TEA_PER_LESSON
+    local bonuses = School.GetBonuses(Game.school)
+    Game.tea = Config.TEA_PER_LESSON + (bonuses.extraTea or 0)
     Game.yellCd, Game.calmCd = 0, 0
     Game.timeScale = 1
-    Game.brakeTouch = false          -- 来自 UI 触摸
-    Game.brakeKey = false            -- 来自键盘（桌面调试）
+    Game.brakeTouch = false
+    Game.brakeKey = false
     Game.brakeHeld = false
-    Game.total = { perfect = 0, self = 0, yell = 0, save = 0, early = 0, grab = 0, crash = 0 }
+    Game.total = { perfect = 0, self = 0, yell = 0, point = 0, doit = 0, save = 0, early = 0, grab = 0, crash = 0 }
     Game.lessonStats = nil
     Game.skillBefore = Game.student.skill
     Game.passed = false
+    Game.examScore = 100
+    Game.remindedCat = nil
+    Game.timeline = {}
+    Game.yellWheelOpen = false
     Game.footHintT = 0
-    Game.hintsLeft = 2               -- 前两次做决定时提示「看脚」
+    Game.hintsLeft = 2
     Game.slowHintShown = false
     Game.slowHintT = 0
     Game.examNoteT = 0
+    Game.paused = false
     Game.dirty = true
-    print("[Game] Reset")
 end
 
 function Game.MarkDirty() Game.dirty = true end
@@ -51,9 +115,48 @@ end
 
 local function setState(s)
     Game.state = s
+    Game.yellWheelOpen = false
     Game.dirty = true
-    print("[Game] State -> " .. s)
     Game.Emit("state")
+end
+
+function Game.OpenSchool()
+    Game.Reset()
+    setState("school")
+end
+
+function Game.SelectStudent(key)
+    if not Config.STUDENTS[key] then return false end
+    if not School.IsStudentUnlocked(Game.school, key) then return false end
+    Game.school.selectedStudent = key
+    Game.Reset()
+    Game.state = "school"
+    Game.dirty = true
+    return true
+end
+
+function Game.SelectMode(mode)
+    if not Config.MODES[mode] then return false end
+    Game.school.selectedMode = mode
+    Game.mode = mode
+    Game.dirty = true
+    return true
+end
+
+function Game.CycleTier(delta)
+    local maxT = School.MaxUnlockedTier(Game.school)
+    local cur = Game.school.selectedTier or 1
+    local nxt = cur + (delta or 1)
+    if nxt > maxT then nxt = 1 elseif nxt < 1 then nxt = maxT end
+    Game.school.selectedTier = nxt
+    Game.tier = nxt
+    Game.dirty = true
+    return nxt
+end
+
+function Game.EnterIntro()
+    Game.Reset()
+    setState("intro")
 end
 
 ---------------------------------------------------------------------------
@@ -63,9 +166,8 @@ local function onOutcome(key, e)
     local info = Config.OUTCOMES[key]
     local st = Game.student
     Game.total[key] = (Game.total[key] or 0) + 1
-    if Game.exam then                    -- 考试只看结果：不涨技能、不加血压（撞了就是挂科，不会变成气晕）
+    if Game.exam then
         Game.dirty = true
-        print("[Game] Exam outcome " .. key)
         return
     end
     st:AddSkill(info.skill)
@@ -73,7 +175,6 @@ local function onOutcome(key, e)
     st.dep = st.dep + (info.dep or 0)
     Game.AddBP(info.bp)
     Game.dirty = true
-    print(string.format("[Game] Outcome %s -> skill=%.0f tension=%.0f dep=%d bp=%.0f", key, st.skill, st.tension, st.dep, Game.bp))
 end
 
 local function onDecide(e)
@@ -83,8 +184,20 @@ local function onDecide(e)
     end
 end
 
-local function newDrive(kind, plan)
-    local d = Drive.New(Game.student, kind, plan, onOutcome)
+local function newDrive(kind, plan, opts)
+    local bonuses = School.GetBonuses(Game.school)
+    local dOpts = {
+        mode = Game.mode,
+        tier = Game.tier,
+        bonuses = bonuses,
+        remindedCat = Game.remindedCat,
+        v2Enabled = opts and opts.v2Enabled ~= false,
+        weather = opts and opts.weather or "sunny",
+        lightSim = opts and opts.lightSim or false,
+        batteryDead = Game.school and Game.school.nextLessonBatteryDead or false,
+    }
+    if Game.school then Game.school.nextLessonBatteryDead = false end
+    local d = Drive.New(Game.student, kind, plan, onOutcome, dOpts)
     d.onDecide = onDecide
     Game.drive = d
     Game.timeScale = 1
@@ -96,56 +209,84 @@ function Game.AddBP(d)
 end
 
 ---------------------------------------------------------------------------
--- 流程
+-- 流程：练车 → 小结 → 考前叮嘱 → 考试 → 结算
 ---------------------------------------------------------------------------
-function Game.StartLesson()
-    if Game.state ~= "intro" and Game.state ~= "lessonEnd" then return false end
+function Game.StartLesson(opts)
+    if Game.state ~= "intro" and Game.state ~= "lessonEnd" and Game.state ~= "school" then return false end
     if Game.lesson >= Config.LESSONS then return false end
+    local bonuses = School.GetBonuses(Game.school)
     Game.lesson = Game.lesson + 1
-    if Game.lesson > 1 then Game.AddBP(-Config.BP_LESSON_RECOVER) end
-    Game.tea = Config.TEA_PER_LESSON
+    if Game.lesson > 1 then
+        Game.AddBP(-(Config.BP_LESSON_RECOVER + (bonuses.lessonBpRecover or 0)))
+    end
+    Game.tea = Config.TEA_PER_LESSON + (bonuses.extraTea or 0)
     Game.yellCd, Game.calmCd = 0, 0
     Game.skillBefore = Game.student.skill
-    newDrive("lesson", Config.LESSON_PLAN[Game.lesson])
+
+    -- 判断是否为扩展模式（默认启用全量 v0.2~v0.5 问题驱动；若旧 test_logic 调用无参且未进 school 则同样平滑运行）
+    local useV2 = not (opts and opts.legacy == true)
+    local plan = useV2 and LESSON_PLANS[Game.mode][Game.lesson] or Config.LESSON_PLAN[Game.lesson]
+    local weather = "sunny"
+    local lightSim = false
+    if useV2 and Game.mode == "sub3" and Game.lesson == 3 then
+        weather = "night"
+        lightSim = true
+    end
+    newDrive("lesson", plan, { v2Enabled = useV2, weather = weather, lightSim = lightSim })
     setState("drive")
     return true
 end
 
-function Game.StartExam()
+function Game.OpenPreExam()
     if Game.state ~= "lessonEnd" or Game.lesson < Config.LESSONS then return false end
+    setState("preExam")
+    return true
+end
+
+function Game.SelectRemind(cat)
+    Game.remindedCat = cat
+    Game.dirty = true
+end
+
+function Game.StartExam(opts)
+    if Game.state ~= "lessonEnd" and Game.state ~= "preExam" then return false end
+    if Game.lesson < Config.LESSONS then return false end
+    local bonuses = School.GetBonuses(Game.school)
     Game.exam = true
     local st = Game.student
     st.boost = Config.EXAM_TENSION
     st.tension = math.max(st.tension, st.base + st.boost)
-    Game.AddBP(-Config.BP_LESSON_RECOVER)
+    Game.AddBP(-(Config.BP_LESSON_RECOVER + (bonuses.lessonBpRecover or 0)))
     Game.skillBefore = st.skill
-    newDrive("exam", Config.EXAM_PLAN)
+
+    local useV2 = not (opts and opts.legacy == true)
+    local plan = useV2 and EXAM_PLANS[Game.mode] or Config.EXAM_PLAN
+    local weather = (useV2 and Game.mode == "sub3" and Game.tier >= 3) and "rain" or "sunny"
+    newDrive("exam", plan, { v2Enabled = useV2, weather = weather, lightSim = (useV2 and Game.mode == "sub3" and Game.tier >= 3) })
     setState("drive")
     return true
 end
 
---- 下一步（结算页主按钮）：下一节 / 去考试
 function Game.Next()
     if Game.state ~= "lessonEnd" then return false end
     if Game.lesson < Config.LESSONS then return Game.StartLesson() end
     return Game.StartExam()
 end
 
---- 考试通过率预估（每个考点独立，任何一次撞车即挂科）
 function Game.PassRate()
     local p = Game.student:ExamP()
     return p ^ #Config.EXAM_PLAN
 end
 
 ---------------------------------------------------------------------------
--- 教练操作
+-- 教练操作（7 种）
 ---------------------------------------------------------------------------
--- 结算浮层出现后 Game.drive 仍保留（作为背景画面），只是不再更新
-function Game.Driving() return Game.state == "drive" and Game.drive ~= nil end
+function Game.Driving() return Game.state == "drive" and Game.drive ~= nil and not Game.paused end
 
 function Game.SetBrakeTouch(on)
     if Game.brakeTouch == on then return end
     Game.brakeTouch = on
+    if on then Audio.UnlockOnGesture() end
     if on and Game.Driving() and Game.exam and Game.examNoteT <= 0 then
         Game.examNoteT = 1.2
         Game.drive:Floater(Config.LINES.examLock, 0, Game.drive.car.s + 3, 1.6, Config.PAL.warn, 22, 1.2)
@@ -153,9 +294,26 @@ function Game.SetBrakeTouch(on)
     Game.dirty = true
 end
 
-function Game.CanYell() return Game.Driving() and not Game.exam and Game.yellCd <= 0 end
+function Game.CanYell() return Game.Driving() and Game.yellCd <= 0 end
 function Game.CanCalm() return Game.Driving() and not Game.exam and Game.calmCd <= 0 end
 function Game.CanTea() return Game.Driving() and Game.tea > 0 and Game.bp > Config.BP_MIN end
+
+function Game.ToggleYellWheel()
+    if not Game.CanYell() then return false end
+    Game.yellWheelOpen = not Game.yellWheelOpen
+    Game.dirty = true
+    return true
+end
+
+function Game.CastYell(cmd)
+    if not Game.CanYell() then return false end
+    Game.yellWheelOpen = false
+    Game.drive:CastYell(cmd)
+    Game.yellCd = Config.YELL_COOLDOWN
+    Game.AddBP(Config.YELL_BP)
+    Game.dirty = true
+    return true
+end
 
 function Game.Yell()
     if not Game.CanYell() then return false end
@@ -175,22 +333,108 @@ end
 
 function Game.Tea()
     if not Game.CanTea() then return false end
+    local bonuses = School.GetBonuses(Game.school)
     Game.tea = Game.tea - 1
-    Game.AddBP(-Config.TEA_BP)
-    print("[Game] Tea, bp=" .. Game.bp)
+    Game.AddBP(-(Config.TEA_BP + (bonuses.teaBpBonus or 0)))
+    Audio.Play("calm", 0.5)
     return true
 end
 
+function Game.PullHandbrake()
+    if not Game.Driving() then return false end
+    return Game.drive:PullHandbrake()
+end
+
+function Game.SetCoachSteer(norm)
+    if not Game.Driving() or Game.exam then return false end
+    Game.drive:SetCoachSteer(norm)
+    return true
+end
+
+function Game.PointAt(target)
+    if not Game.Driving() or Game.exam then return false end
+    return Game.drive:PointAt(target)
+end
+
+function Game.DoIt(switchId)
+    if not Game.Driving() then return false end
+    return Game.drive:DoIt(switchId)
+end
+
 ---------------------------------------------------------------------------
--- 每帧
+-- 偏好、兑换码、公告、存档控制
+---------------------------------------------------------------------------
+function Game.TogglePref(key)
+    Game.prefs[key] = not Game.prefs[key]
+    SaveManager.SavePrefs(Game.prefs)
+    Audio.ApplySettings(Game.prefs)
+    Game.dirty = true
+end
+
+function Game.BuyUpgrade(id)
+    local ok, msg = School.BuyUpgrade(Game.school, id)
+    if ok then
+        Audio.Play("ding", 0.6)
+        SaveManager.SaveLocal(Game.school)
+    end
+    Game.dirty = true
+    return ok, msg
+end
+
+function Game.RedeemCode(code)
+    local ok, msg = School.RedeemCode(Game.school, code)
+    if ok then
+        Audio.Play("perfect", 0.6)
+        SaveManager.SaveLocal(Game.school)
+    end
+    Game.dirty = true
+    return ok, msg
+end
+
+function Game.HasUnreadNotes()
+    return UpdateNotes.HasUnread(Game.school)
+end
+
+function Game.MarkNotesRead()
+    if UpdateNotes.MarkRead(Game.school) then
+        SaveManager.SaveLocal(Game.school)
+        Game.dirty = true
+    end
+end
+
+function Game.ManualSave(cb)
+    SaveManager.SaveBoth(Game.school, function(okL, okC)
+        Game.dirty = true
+        if cb then cb(okL, okC) end
+    end)
+end
+
+function Game.OnBackground()
+    Game.paused = true
+    Audio.Pause()
+    if Game.school and SaveManager.GetStatus().cloudGateOpen then
+        SaveManager.SaveLocal(Game.school)
+        SaveManager.SaveCloud(Game.school)
+    end
+end
+
+function Game.OnForeground()
+    Game.paused = false
+    Audio.Resume()
+end
+
+---------------------------------------------------------------------------
+-- 每帧驱动
 ---------------------------------------------------------------------------
 function Game.Update(dt)
-    dt = math.min(dt, 0.05)              -- 切后台回来防穿越
+    dt = math.min(math.max(dt or 0, 0), 0.05)
     Game.clock = Game.clock + dt
+    Audio.Tick(dt)
+    SaveManager.Update(dt, Game.school, Game.state == "school" or Game.state == "lessonEnd" or Game.Driving())
+
     if not Game.Driving() then return end
     local d = Game.drive
 
-    -- 子弹时间：平滑过渡到目标倍率
     local target = d.slowTarget
     local k = math.min(1, dt * (target < Game.timeScale and 14 or 6))
     Game.timeScale = Game.timeScale + (target - Game.timeScale) * k
@@ -205,10 +449,9 @@ function Game.Update(dt)
     d.coachBrake = Game.brakeHeld
     d:Update(dt * Game.timeScale)
 
-    -- 冷却与计时（真实时间）
     if Game.yellCd > 0 then
         Game.yellCd = math.max(0, Game.yellCd - dt)
-        if Game.yellCd <= 0 then Game.dirty = true end     -- 冷却结束才刷新按钮
+        if Game.yellCd <= 0 then Game.dirty = true end
     end
     if Game.calmCd > 0 then
         Game.calmCd = math.max(0, Game.calmCd - dt)
@@ -222,6 +465,8 @@ function Game.Update(dt)
 
     if Game.bp >= Config.BP_MAX then
         Game.timeScale = 1
+        Game.timeline = d.director.timeline
+        Audio.Play("fail", 0.7)
         setState("faint")
         return
     end
@@ -229,10 +474,26 @@ function Game.Update(dt)
     if d.done then
         Game.lessonStats = d.stats
         Game.timeScale = 1
+        Game.timeline = d.director.timeline
+        if d.crossLessonBatteryDead and Game.school then
+            Game.school.nextLessonBatteryDead = true
+        end
+        -- 同步熟练度回 School 持久化表
+        if Game.school and Game.school.mastery and Game.student then
+            Game.school.mastery[Game.student.key] = Game.student.mastery
+        end
+
         if Game.exam then
-            Game.passed = not d.crashed
+            Game.examScore = d.crashed and 0 or d.examScore
+            Game.passed = (not d.crashed) and (Game.examScore >= d.passThreshold)
+            if Game.school then
+                School.RecordExamResult(Game.school, Game.student.key, Game.mode, Game.passed)
+                SaveManager.SaveLocal(Game.school)
+            end
+            Audio.Play(Game.passed and "pass" or "fail", 0.75)
             setState("final")
         else
+            if Game.school then SaveManager.SaveLocal(Game.school) end
             setState("lessonEnd")
         end
     end

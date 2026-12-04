@@ -1,13 +1,12 @@
 -- Student.lua
--- 学员模型（跨整局保留）：技能 / 紧张 / 依赖 + 表现层状态（表情、脚、气泡）。
--- 只存数据和简单动画插值；判定逻辑在 Drive.lua。
+-- 学员模型（跨整局保留）：技能 / 紧张 / 依赖 + 分问题熟练度（mastery）+ 性格倾向 + 表现状态。
 
 local Config = require("game/Config")
+local Problems = require("game/Problems")
 
 local Student = {}
 Student.__index = Student
 
--- 脚的位置用踏板下标表示：0 = 离合，1 = 刹车，2 = 油门（可以是小数 = 悬在中间）
 Student.CLUTCH, Student.BRAKE, Student.GAS = 0, 1, 2
 
 local function clamp(v, a, b)
@@ -16,7 +15,7 @@ local function clamp(v, a, b)
 end
 Student.clamp = clamp
 
-function Student.New(key)
+function Student.New(key, savedMastery, tier)
     local def = Config.STUDENTS[key]
     assert(def, "unknown student " .. tostring(key))
     local o = setmetatable({}, Student)
@@ -25,25 +24,102 @@ function Student.New(key)
     o.skill = def.skill
     o.base = def.tension
     o.tension = def.tension
-    o.boost = 0                 -- 考试时的紧张加成（回落目标 = base + boost）
+    o.boost = 0
     o.dep = 0
+    o.tier = tier or 1
+    -- 分问题熟练度 0..1 与单项依赖度
+    o.mastery = {}
+    if type(savedMastery) == "table" then
+        for pid, val in pairs(savedMastery) do
+            o.mastery[pid] = clamp(tonumber(val) or 0, 0, 1)
+        end
+    end
+    o.seen = {}
+    o.depByProblem = {}
+    -- D6 地狱难度：学员自带 2 个顽固习惯（熟练度增长减半，基础概率+35%）
+    o.stubborn = {}
+    if o.tier >= 6 then
+        local count = 0
+        for pid in pairs(def.high or {}) do
+            o.stubborn[pid] = true
+            count = count + 1
+            if count >= 2 then break end
+        end
+    end
     -- 表现
     o.face = "hum"
     o.faceT = 0
-    o.faceHold = 0              -- >0 时表情锁定，不被默认表情覆盖
+    o.faceHold = 0
     o.footX, o.footTX = Student.GAS, Student.GAS
     o.press, o.tPress = 0.3, 0.3
     o.wobble = false
+    o.footState = "cruise"
     o.bubble = nil
     o.bubbleT = 0
-    o.shake = 0                 -- 表情抖动（慌）
+    o.shake = 0
     return o
 end
 
---- 这一次做对的概率
-function Student:PSuccess(extraTension)
+--- 性格系数（GDD §14.10：高发 ×2.5，中发 ×1.5，很少 ×0.3）
+function Student:PersonalityMult(problemId)
+    local d = self.def
+    if d.high and d.high[problemId] then return 2.5 end
+    if d.mid and d.mid[problemId] then return 1.5 end
+    if d.low and d.low[problemId] then return 0.3 end
+    return 1.0
+end
+
+--- 单个问题的出现概率（GDD §14.6）
+function Student:ProblemProb(prob, tierDef, statusMult, isExam, remindedCat)
+    local pid = prob.id
+    local pMult = self:PersonalityMult(pid)
+    local m = self.mastery[pid] or 0
+    local stubbornMult = self.stubborn[pid] and 1.35 or 1.0
+    local tierMult = tierDef and tierDef.mult or 1.0
+    local p = prob.base * tierMult * pMult * stubbornMult * (1 + self.tension / 100) * (1 - 0.8 * m) * (statusMult or 1.0)
+    if isExam then
+        p = p + 0.15 * (self.depByProblem[pid] or 0)
+        if remindedCat and prob.cat == remindedCat then
+            p = p * 0.30                  -- 考前叮嘱：对应大类概率 -70%
+        end
+    end
+    return clamp(p, 0.02, 0.92)
+end
+
+function Student:GainMastery(problemId, delta)
+    local m = self.mastery[problemId] or 0
+    local gain = delta or 0.25
+    if self.stubborn[problemId] then gain = gain * 0.5 end
+    self.mastery[problemId] = clamp(m + gain, 0, 1)
+    self:AddSkill(gain * 16)
+    return self.mastery[problemId]
+end
+
+function Student:MarkSeen(problemId)
+    self.seen[problemId] = true
+end
+
+function Student:AddProblemDep(problemId, d)
+    self.depByProblem[problemId] = (self.depByProblem[problemId] or 0) + (d or 1)
+    self.dep = self.dep + (d or 1)
+end
+
+--- 平均熟练度（0..1）
+function Student:AvgMastery()
+    local sum, n = 0, 0
+    for _, p in ipairs(Problems.LIST) do
+        if p.tier <= self.tier then
+            sum = sum + (self.mastery[p.id] or 0)
+            n = n + 1
+        end
+    end
+    return n > 0 and (sum / n) or 0
+end
+
+--- v0.1 兼容：这一次做对的概率（明显静态障碍额外更稳，突发险情更考验反应）
+function Student:PSuccess(extraTension, eventBonus)
     local T = clamp(self.tension + (extraTension or 0), 0, 100)
-    return clamp(Config.P_BASE + Config.P_SKILL * self.skill - Config.P_TENSION * T - Config.P_DEP * self.dep,
+    return clamp(Config.P_BASE + Config.P_SKILL * self.skill - Config.P_TENSION * T - Config.P_DEP * self.dep + (eventBonus or 0),
         Config.P_MIN, Config.P_MAX)
 end
 
@@ -58,9 +134,10 @@ function Student:LateShare()
     return math.max(Config.LATE_SHARE_MIN, Config.LATE_SHARE_BASE - Config.LATE_SHARE_SKILL * self.skill)
 end
 
---- 做决定：good（稳停）/ late（晚刹）/ gas（油门当刹车）/ freeze（吓懵）
-function Student:Roll()
-    local p = self:PSuccess()
+--- 做决定：good / late / gas / freeze
+function Student:Roll(eventKind)
+    local bonus = (eventKind and Config.EVENT_SMART_BONUS and Config.EVENT_SMART_BONUS[eventKind]) or 0
+    local p = self:PSuccess(0, bonus)
     local r = math.random()
     if r < p then
         if math.random() < self:LateShare() then return "late" end
@@ -70,8 +147,10 @@ function Student:Roll()
     return "freeze"
 end
 
-function Student:YellOkChance()
-    return clamp(Config.YELL_OK_BASE - Config.YELL_OK_T * self.tension, Config.YELL_OK_MIN, Config.YELL_OK_BASE)
+function Student:YellOkChance(bonus)
+    local pen = self.def.yellPenalty or 0
+    local base = Config.YELL_OK_BASE - pen + (bonus or 0)
+    return clamp(base - Config.YELL_OK_T * self.tension, 0.15, 0.96)
 end
 
 function Student:AddTension(d) self.tension = clamp(self.tension + d, 0, 100) end
@@ -87,13 +166,13 @@ function Student:SetFace(face, hold)
     self.faceHold = hold or 0
 end
 
-function Student:SetFoot(x, press, wobble)
+function Student:SetFoot(x, press, wobble, footState)
     self.footTX = x
     self.tPress = press
     self.wobble = wobble or false
+    self.footState = footState or (self.wobble and "hesitate" or "cruise")
 end
 
---- 默认表情：由紧张度决定（被锁定时不覆盖）
 function Student:IdleFace()
     if self.faceHold > 0 then return end
     local f
@@ -103,8 +182,7 @@ function Student:IdleFace()
     if self.face ~= f then self.face = f; self.faceT = 0 end
 end
 
---- dt = 模拟时间（受子弹时间影响）；idle = 没有正在处理的考点
-function Student:Update(dt, idle)
+function Student:Update(dt, idle, tensionDecayBonus)
     self.faceT = self.faceT + dt
     if self.faceHold > 0 then self.faceHold = math.max(0, self.faceHold - dt) end
     if self.bubbleT > 0 then
@@ -113,19 +191,31 @@ function Student:Update(dt, idle)
     end
     if idle then
         local target = self.base + self.boost
+        local decay = Config.TENSION_DECAY + (tensionDecayBonus or 0)
         if self.tension > target then
-            self.tension = math.max(target, self.tension - Config.TENSION_DECAY * dt)
+            self.tension = math.max(target, self.tension - decay * dt)
         elseif self.tension < target then
-            self.tension = math.min(target, self.tension + Config.TENSION_DECAY * dt)
+            self.tension = math.min(target, self.tension + decay * dt)
         end
     end
-    -- 脚：向目标踏板滑动（约 0.3 秒到位），犹豫时左右抖
     local tx = self.footTX
-    if self.wobble then tx = tx + math.sin(self.faceT * 9) * 0.28 end
+    if self.wobble then
+        if self.footState == "search" then
+            tx = tx + math.sin(self.faceT * 15) * 0.42
+        else
+            tx = tx + math.sin(self.faceT * 9) * 0.22
+        end
+    end
     local k = math.min(1, dt * 9)
     self.footX = self.footX + (tx - self.footX) * k
     self.press = self.press + (self.tPress - self.press) * math.min(1, dt * 14)
-    self.shake = (self.face == "panic" or self.face == "freeze") and 1 or 0
+    if self.face == "panic" or self.face == "freeze" then
+        self.shake = 1
+    elseif self.face == "nervous" then
+        self.shake = 0.45
+    else
+        self.shake = 0
+    end
 end
 
 return Student

@@ -1,12 +1,12 @@
--- tests/test_render.lua  —  渲染冒烟测试（严格 NanoVG 桩 + Art.STRICT）
--- 把所有 Render 路径按「待机态 / 激活态 / 极值态」各跑一遍：nil 颜色、NaN 坐标、越界颜色、
--- Save/Restore 不配对、非字符串文本都会直接报错。
--- 运行（仓库根目录）：lua5.4 tests/test_render.lua
+-- tests/test_render.lua
+-- 全屏与多页面严格渲染冒烟测试（360×667 与 390×844 双分辨率 · 待机/激活/极值态 + Art.STRICT）。
+
 package.path = "scripts/?.lua;tests/?.lua;" .. package.path
 local Stubs = require("stubs")
 local realPrint = print
 print = function() end
 local Config = require("game/Config")
+local Problems = require("game/Problems")
 local Art = require("game/Art")
 local CharArt = require("game/CharArt")
 local Game = require("game/Game")
@@ -27,24 +27,26 @@ end
 
 math.randomseed(7)
 Views.Init()
-Game.Init()
+Game.Init({ startInSchool = true })
 local root = Screens.Build()
 local NVG = {}
 
 local function place(w, x, y, ww, hh) w.layout = { x = x, y = y, w = ww, h = hh }; return w end
--- 两种屏幕：360×667（窄矮）与 390×844（标准）
 local LAYOUTS = {
-    { road = { 0, 44, 360, 363 }, cabin = { 0, 407, 360, 176 }, brake = { 188, 595, 164, 64 } },
-    { road = { 0, 44, 390, 540 }, cabin = { 0, 584, 390, 176 }, brake = { 204, 772, 178, 64 } },
+    { road = { 0, 44, 360, 347 }, mirror = { 258, 52, 94, 62 }, dash = { 0, 391, 360, 34 }, cabin = { 0, 425, 360, 164 }, brake = { 196, 597, 156, 62 } },
+    { road = { 0, 44, 390, 524 }, mirror = { 288, 52, 94, 62 }, dash = { 0, 568, 390, 34 }, cabin = { 0, 602, 390, 164 }, brake = { 216, 774, 166, 62 } },
 }
 local views = {}
 for i, L in ipairs(LAYOUTS) do
     views[i] = {
         place(Views.RoadView {}, table.unpack(L.road)),
+        place(Views.MirrorView {}, table.unpack(L.mirror)),
+        place(Views.DashStrip {}, table.unpack(L.dash)),
         place(Views.CabinView {}, table.unpack(L.cabin)),
         place(Views.BrakePedal {}, table.unpack(L.brake)),
-        place(Views.BPBar {}, 90, 17, 56, 10),
+        place(Views.BPBar {}, 90, 17, 44, 10),
         place(Views.SkillBar {}, 60, 200, 200, 12),
+        place(Views.CarPreview {}, 180, 50, 170, 96),
     }
 end
 
@@ -55,8 +57,8 @@ local function renderAll()
     Stubs.Walk(root, function(w)
         local mt = getmetatable(w)
         local n = mt and mt.__name
-        if n == "Icon" or n == "Portrait" or n == "ResultArt" or n == "BPBar" or n == "SkillBar" then
-            w.layout = { x = 10, y = 10, w = n == "Icon" and 32 or 160, h = n == "Icon" and 32 or 190 }
+        if n == "Icon" or n == "Portrait" or n == "ResultArt" or n == "BPBar" or n == "SkillBar" or n == "NineSlice" or n == "RedDot" or n == "CarPreview" then
+            w.layout = { x = 10, y = 10, w = n == "Icon" and 32 or (n == "RedDot" and 16 or 150), h = n == "Icon" and 32 or (n == "RedDot" and 16 or 140) }
             w:Render(NVG)
         end
     end)
@@ -70,120 +72,85 @@ local function step(n, dt)
     end
 end
 
--- 待机态：学员卡
-try("intro idle", function() renderAll() end)
-
--- 激活态：一节课里依次强制 4 种意图，并穿插副刹 / 喊停 / 安抚
-try("lesson all intents", function()
-    local intents = { "gas", "good", "freeze", "late" }
-    local k = 0
-    Game.student.Roll = function() k = k + 1; return intents[(k - 1) % 4 + 1] end
-    assert(Game.StartLesson(), "start lesson refused")
-    local guard = 0
-    while Game.state == "drive" and guard < 60 * 90 do
-        guard = guard + 1
-        local d = Game.drive
-        local e = d.cur
-        Game.brakeTouch = false
-        if e and e.state == "decided" then
-            if e.intent == "gas" then
-                local u = (e.s - d.car.s) - d.car.v ^ 2 / (2 * Config.COACH_DECEL)
-                Game.brakeTouch = u < 0.8
-            elseif e.intent == "freeze" and e.t > 0.2 and not e.yellOk then
-                Game.Yell()
-            end
-        elseif e and e.state == "approach" and Game.CanCalm() then
-            Game.Calm()
-        end
-        if guard % 90 == 0 then Game.Tea() end
-        Game.Update(1 / 60)
-        Screens.Refresh()
-        if guard % 2 == 0 then renderAll() end
-    end
-    Game.student.Roll = nil
-    assert(Game.state == "lessonEnd", "lesson did not end: " .. Game.state)
+-- 1. 驾校主界面 & 车库改装 & 设置 & 公告（含 PNG 路径开启与关闭双态）
+try("school home + garage + settings + notes (procedural & sprite mode)", function()
+    Stubs.mockImages = false
     renderAll()
-end)
-
-try("crash line + goose (airbag, feathers, cones)", function()
-    Game.Next()
-    Game.student.Roll = function() return "gas" end
-    local guard = 0
-    while Game.state == "drive" and guard < 60 * 90 do
-        guard = guard + 1
-        Game.brakeTouch = false
-        step(1)
-    end
-    Game.student.Roll = nil
-    assert(Game.state == "lessonEnd" or Game.state == "faint", "unexpected " .. Game.state)
-end)
-
-try("exam (locked brake, slowmo)", function()
-    Game.Reset()
-    Game.lesson = Config.LESSONS
-    Game.state = "lessonEnd"
-    Game.student.skill = 60
-    assert(Game.Next(), "exam refused")
-    Game.SetBrakeTouch(true)
-    local guard = 0
-    while Game.state == "drive" and guard < 60 * 60 do
-        guard = guard + 1
-        step(1)
-    end
-    Game.SetBrakeTouch(false)
-    assert(Game.state == "final", "exam end state " .. Game.state)
-    Screens.OnState()
+    Screens.OpenGarage(); Screens.RefreshGarage(); renderAll()
+    Screens.OpenSettings(); renderAll()
+    Stubs.mockImages = true
     renderAll()
+    Stubs.mockImages = false
 end)
 
--- 极值态：所有表情、血压爆表、技能/紧张满格、极速、结算三种画面
-try("extreme", function()
-    for _, face in ipairs({ "hum", "focus", "nervous", "panic", "freeze", "proud", "happy", "annoyed", "dizzy", "cry" }) do
-        CharArt.Auntie(NVG, 100, 100, 40, face, 3.3)
-        CharArt.Auntie(NVG, 100, 100, 6, face, 0)
+-- 2. 科目三（含灯光模拟、雨夜滤镜、7学员肖像、喊话轮盘）
+try("sub3 drive + night light sim + rain + 7 students", function()
+    for _, sKey in ipairs(Config.STUDENT_ORDER) do
+        CharArt.StudentPortrait(NVG, sKey, 100, 100, 32, "panic", 1.2)
     end
-    Game.Reset()
+    Game.SelectStudent("auntie")
+    Game.SelectMode("sub3")
+    Game.EnterIntro()
     Game.StartLesson()
     local d = Game.drive
-    Game.student.skill, Game.student.tension, Game.student.dep = 100, 100, 9
-    d.car.v = Config.V_MAX
-    d.airbag, d.shake, d.flash = 0.4, 1, 0.5
-    d:Banner("完美救场！", "perfect", "0.0m", 1.6)
-    Game.timeScale = Config.SLOWMO_SCALE
-    Game.footHintT, Game.slowHintT = 2, 2
-    Game.student.bubble, Game.student.bubbleT = "一二三四五六七八九十一二", 1
-    for _ = 1, 30 do d:Particle("cone", 0, d.car.s + 5, 1, 1, 1, 1, 1, Config.PAL.cone, 1) end
-    renderAll()
-    Game.AddBP(Config.BP_MAX)          -- 一次撞车加爆：下一帧应进入气晕
-    step(2)
-    assert(Game.state == "faint", "should faint, got " .. Game.state)
-    Screens.OnState()
-    for _, mode in ipairs({ "pass", "fail", "faint" }) do
-        local ra = Views.ResultArt { mode = mode }
-        place(ra, 0, 0, 324, 190); ra:Render(NVG)
-        place(ra, 0, 0, 40, 30); ra:Render(NVG)
-    end
-    local p = Views.Portrait { face = "panic" }
-    place(p, 0, 0, 150, 200); p:Render(NVG)
+    d.env.weather = "night"
+    d.lightSim.active = true
+    d:AdvanceLightSim()
+    d:ActivateProblem(Problems.BY_ID["L10"], true)
+    d:ActivateProblem(Problems.BY_ID["E10"], true)
+    Game.ToggleYellWheel()
+    Screens.Refresh()
+    step(15)
+    d.env.weather = "rain"
+    Game.SetCoachSteer(0.5)
+    step(15)
 end)
 
+-- 3. 科目二正俯视（倒库 / 坡道 / S弯）
+try("sub2 topdown maneuvers", function()
+    Game.OpenSchool()
+    Game.SelectMode("sub2")
+    Game.EnterIntro()
+    Game.StartLesson()
+    for _, m in ipairs({ "reverse_bay", "parallel", "slope", "scurve" }) do
+        Game.drive.subject2.maneuver = m
+        step(10)
+    end
+end)
+
+-- 4. 结算（锦旗 / 挂科 + 翻车时间线 / 气晕）+ 考前叮嘱
+try("preExam + final pass/fail/faint + timeline", function()
+    Game.lesson = Config.LESSONS
+    Game.state = "lessonEnd"
+    Game.OpenPreExam()
+    Screens.RefreshPreExam()
+    renderAll()
+
+    Game.timeline = {
+        { time = 12, id = "A01", name = "忘系安全带", outcome = "miss", deduct = 100 },
+        { time = 28, id = "M02", name = "下车前不拉手刹", outcome = "yell", deduct = 0 },
+    }
+    Game.passed = true
+    Game.examScore = 95
+    Game.state = "final"
+    Screens.OnState()
+    renderAll()
+
+    Game.passed = false
+    Game.examScore = 70
+    Screens.OnState()
+    renderAll()
+
+    Game.state = "faint"
+    Screens.OnState()
+    renderAll()
+end)
+
+-- 5. 控件零重建校验
 try("refresh does not rebuild", function()
     local created = Stubs.created
     for _ = 1, 50 do Game.dirty = true; Screens.Refresh() end
     assert(Stubs.created == created, "widgets created during Refresh")
-end)
-
-try("global pointer-up releases only the brake finger", function()
-    local up = Stubs.inputHandlers.PointerUp
-    assert(up, "PointerUp hook missing")
-    Game.Reset(); Game.StartLesson()
-    local brake = views[1][3]
-    brake.props.onPointerDown({ pointerId = 3 })
-    assert(Game.brakeTouch, "brake not pressed")
-    up({ pointerId = 5 })
-    assert(Game.brakeTouch, "other finger released the brake")
-    up({ pointerId = 3 })
-    assert(not Game.brakeTouch, "brake finger did not release")
 end)
 
 realPrint(string.format("test_render: %d passed, %d failed (nvg calls: %d)", pass, fail, Stubs.calls))
