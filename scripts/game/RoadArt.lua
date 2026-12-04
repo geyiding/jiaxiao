@@ -183,6 +183,15 @@ local function drawEventGround(nvg, e)
     end
 end
 
+local function drawSuddenWarn(nvg, x, y, sc, t)
+    local r = max(8, sc * 0.36)
+    local pulse = 0.72 + 0.28 * sin(t * 18)
+    fillCircle(nvg, x, y, r + 2, col(PAL.text, 0.95 * pulse))
+    fillCircle(nvg, x, y, r, col(PAL.bad, 0.96))
+    nvgBeginPath(nvg); nvgCircle(nvg, x, y, r); inkStroke(nvg, 1.4)
+    Art.TextPlain(nvg, x, y, "!", r * 1.35, PAL.text, 1)
+end
+
 local function drawEventObjects(nvg, e, d, t, front)
     if not e or e.state == "gone" then return end
     local z = zOf(e.s)
@@ -200,16 +209,25 @@ local function drawEventObjects(nvg, e, d, t, front)
         end
     elseif e.kind == "intersection" then
         drawTrafficLight(nvg, z, d and d.env and d.env.signal or "red")
-        local ex, ey = P(1.4, 0, z - 0.4)
+        local ex, ey = P(e.ebikeX or 1.4, 0, z - 0.4)
         CharArt.EBike(nvg, ex, ey, sc * 0.85, 1)
+        if e.triggered and (e.state == "approach" or e.state == "decided") then
+            drawSuddenWarn(nvg, ex, ey - sc * 1.55, sc, t)
+        end
     elseif e.kind == "bus_stop" or e.kind == "lane_change" then
-        local bx, by = P(-0.9, 0, z)
+        local bx, by = P(e.busX or -0.9, 0, z)
         CharArt.Bus(nvg, bx, by, sc * 0.85, 1)
+        if e.triggered and (e.state == "approach" or e.state == "decided") then
+            drawSuddenWarn(nvg, bx, by - sc * 2.45, sc, t)
+        end
     elseif e.kind == "goose" then
         local x, y = P(e.x, e.fh, z)
         if not e.fly then Art.SoftShadow(nvg, x, y, sc * 0.45, sc * 0.1, 0.8) end
         local honk = e.honkT > 0 or (e.state == "decided" and sin(t * 3) > 0.6)
         CharArt.Goose(nvg, x, y, Sc(e.fh, z) * PROP_SCALE, t, e.walk, honk, e.fly)
+        if e.triggered and not e.fly and (e.state == "approach" or e.state == "decided") then
+            drawSuddenWarn(nvg, x, y - sc * 1.45, sc, t)
+        end
     end
 end
 

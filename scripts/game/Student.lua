@@ -53,6 +53,7 @@ function Student.New(key, savedMastery, tier)
     o.footX, o.footTX = Student.GAS, Student.GAS
     o.press, o.tPress = 0.3, 0.3
     o.wobble = false
+    o.footState = "cruise"
     o.bubble = nil
     o.bubbleT = 0
     o.shake = 0
@@ -115,10 +116,10 @@ function Student:AvgMastery()
     return n > 0 and (sum / n) or 0
 end
 
---- v0.1 兼容：这一次做对的概率
-function Student:PSuccess(extraTension)
+--- v0.1 兼容：这一次做对的概率（明显静态障碍额外更稳，突发险情更考验反应）
+function Student:PSuccess(extraTension, eventBonus)
     local T = clamp(self.tension + (extraTension or 0), 0, 100)
-    return clamp(Config.P_BASE + Config.P_SKILL * self.skill - Config.P_TENSION * T - Config.P_DEP * self.dep,
+    return clamp(Config.P_BASE + Config.P_SKILL * self.skill - Config.P_TENSION * T - Config.P_DEP * self.dep + (eventBonus or 0),
         Config.P_MIN, Config.P_MAX)
 end
 
@@ -134,8 +135,9 @@ function Student:LateShare()
 end
 
 --- 做决定：good / late / gas / freeze
-function Student:Roll()
-    local p = self:PSuccess()
+function Student:Roll(eventKind)
+    local bonus = (eventKind and Config.EVENT_SMART_BONUS and Config.EVENT_SMART_BONUS[eventKind]) or 0
+    local p = self:PSuccess(0, bonus)
     local r = math.random()
     if r < p then
         if math.random() < self:LateShare() then return "late" end
@@ -164,10 +166,11 @@ function Student:SetFace(face, hold)
     self.faceHold = hold or 0
 end
 
-function Student:SetFoot(x, press, wobble)
+function Student:SetFoot(x, press, wobble, footState)
     self.footTX = x
     self.tPress = press
     self.wobble = wobble or false
+    self.footState = footState or (self.wobble and "hesitate" or "cruise")
 end
 
 function Student:IdleFace()
@@ -196,11 +199,23 @@ function Student:Update(dt, idle, tensionDecayBonus)
         end
     end
     local tx = self.footTX
-    if self.wobble then tx = tx + math.sin(self.faceT * 9) * 0.28 end
+    if self.wobble then
+        if self.footState == "search" then
+            tx = tx + math.sin(self.faceT * 15) * 0.42
+        else
+            tx = tx + math.sin(self.faceT * 9) * 0.22
+        end
+    end
     local k = math.min(1, dt * 9)
     self.footX = self.footX + (tx - self.footX) * k
     self.press = self.press + (self.tPress - self.press) * math.min(1, dt * 14)
-    self.shake = (self.face == "panic" or self.face == "freeze") and 1 or 0
+    if self.face == "panic" or self.face == "freeze" then
+        self.shake = 1
+    elseif self.face == "nervous" then
+        self.shake = 0.45
+    else
+        self.shake = 0
+    end
 end
 
 return Student

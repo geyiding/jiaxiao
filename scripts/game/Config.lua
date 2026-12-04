@@ -82,13 +82,15 @@ Config.LATE_GAP = 0.4
 
 Config.SPAWN_AHEAD = 50
 Config.FIRST_SPAWN = 44
-Config.DECIDE_DIST = 24
+Config.NOTICE_DIST = 36
+Config.SUDDEN_DIST = 27
+Config.DECIDE_DIST = 25
 Config.HOLD_AFTER_STOP = 0.9
 Config.HOLD_AFTER_CRASH = 1.4
 Config.END_DRIVE = 1.6
 
-Config.GAS_DELAY = 0.45
-Config.FREEZE_DELAY = 0.3
+Config.GAS_DELAY = 0.95
+Config.FREEZE_DELAY = 0.85
 Config.YELL_REACT = 0.45
 
 Config.PERFECT_GAP = 1.5
@@ -233,12 +235,32 @@ Config.STUDENTS = {
 }
 Config.STUDENT = "auntie"
 
--- p(做对) = clamp(P_BASE + P_SKILL·S − P_TENSION·T − P_DEP·D, P_MIN, P_MAX)
+-- p(做对) = clamp(P_BASE + P_SKILL·S − P_TENSION·T − P_DEP·D + eventBonus, P_MIN, P_MAX)
 Config.P_BASE, Config.P_SKILL, Config.P_TENSION, Config.P_DEP = 0.06, 0.0105, 0.004, 0.04
 Config.P_MIN, Config.P_MAX = 0.04, 0.95
 Config.LATE_SHARE_BASE, Config.LATE_SHARE_SKILL, Config.LATE_SHARE_MIN = 0.45, 0.003, 0.1
 Config.TENSION_DECAY = 3.0
 Config.EXAM_TENSION = 25
+
+Config.EVENT_SMART_BONUS = {
+    line        = 0.20,
+    park_exit   = 0.20,
+    bus_stop    = 0.10,
+    reverse_bay = 0.16,
+    parallel    = 0.16,
+    slope       = 0.12,
+    scurve      = 0.16,
+    night_road  = 0.05,
+    goose       = 0.0,
+    intersection = 0.0,
+    lane_change = 0.0,
+}
+Config.SUDDEN_EVENTS = {
+    goose        = true,
+    intersection = true,
+    lane_change  = true,
+    bus_stop     = true,
+}
 
 ---------------------------------------------------------------------------
 -- 教练操作
@@ -376,22 +398,29 @@ Config.STAT_NAMES = { perfect = "完美救场", self = "自己停住", grab = "�
 -- 台词（≤12 字）
 ---------------------------------------------------------------------------
 Config.LINES = {
-    hum        = "最炫民族风~",
-    start      = "起步咯稳得很~",
-    decideOk   = "看到了看到了",
-    decideGas  = "哎呀哪个是刹车",
-    freeze     = "啊啊啊啊",
-    self       = "我自己能停的~",
-    yellOk     = "好好好听你的！",
-    yellBad    = "你别吼我慌了！",
-    calm       = "呼…不慌了~",
-    grab       = "我自己能停的！",
-    crashLine  = "这桶自己跑过来的",
-    crashGoose = "这鹅碰瓷！",
-    saved      = "哎哟吓死我了",
-    idleBrake  = "干嘛突然踩刹？",
-    exam       = "考官好请多关照~",
-    examLock   = "考试不能碰副刹！",
+    hum          = "最炫民族风~",
+    start        = "起步咯稳得很~",
+    noticeStatic = "前面有障碍，慢点…",
+    noticeGoose  = "哎哟哪来的大鹅！",
+    noticeSignal = "呀！突然变红灯！",
+    noticeBus    = "哎呀大车突然切出！",
+    decideOk     = "看到了看到了",
+    decideLate   = "等等…再近点再踩！",
+    searchBrake  = "糟了哪个是刹车？！",
+    searchFreeze = "诶？刹车踩不到？！",
+    decideGas    = "坏了踩成油门了！！",
+    freeze       = "啊啊腿僵了踩不动！",
+    self         = "我自己能停的~",
+    yellOk       = "好好好听你的！",
+    yellBad      = "你别吼我慌了！",
+    calm         = "呼…不慌了~",
+    grab         = "我自己能停的！",
+    crashLine    = "这桶自己跑过来的",
+    crashGoose   = "这鹅碰瓷！",
+    saved        = "哎哟吓死我了",
+    idleBrake    = "干嘛突然踩刹？",
+    exam         = "考官好请多关照~",
+    examLock     = "考试不能碰副刹！",
     examDoitLock = "考试不能代劳！",
 }
 

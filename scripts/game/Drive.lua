@@ -358,13 +358,15 @@ function Drive:Spawn(ahead)
     local e = {
         kind = kind, idx = self.nextIdx, s = self.car.s + ahead,
         state = "approach", intent = nil, t = 0, actT = -1,
+        noticed = false, triggered = false, sigChangeT = -1,
+        ebikeX = 3.8, busX = -2.3,
         coachSaved = false, coachGrab = false, yellOk = false, yellT = -1,
         gap = 0, gapText = nil, result = nil,
         x = 0, fade = 1, fly = false, fh = 0, fvh = 0, walk = 0, honkT = 0,
     }
-    if kind == "goose" then e.x = -4.6 end
+    if kind == "goose" then e.x = -4.4 end
     if kind == "intersection" then
-        self.env.signal = (random() < 0.65) and "red" or "yellow"
+        self.env.signal = "green"
         self.env.crosswalk = true
     else
         self.env.signal = "green"
@@ -417,24 +419,63 @@ end
 
 local function brakeDist(v, a) return v * v / (2 * a) end
 
+local function notice(self, e, rem)
+    local st = self.student
+    if Config.SUDDEN_EVENTS and Config.SUDDEN_EVENTS[e.kind] then
+        if not e.triggered and rem <= Config.SUDDEN_DIST then
+            e.triggered = true
+            e.noticed = true
+            st:SetFace("nervous", 1.8)
+            st:SetFoot(1.5, 0.08, true, "hesitate")
+            if e.kind == "goose" then
+                st:Say(Config.LINES.noticeGoose, 1.3)
+                self:Floater("突然冲出!", 0, e.s, 3.2, Config.PAL.perfect, 18, 1.0)
+                Audio.Play("horn", 0.35)
+            elseif e.kind == "intersection" then
+                self.env.signal = "yellow"
+                e.sigChangeT = 0.45
+                st:Say(Config.LINES.noticeSignal, 1.3)
+                self:Floater("突然变灯!", 1.2, e.s, 3.6, Config.PAL.perfect, 18, 1.0)
+            else
+                st:Say(Config.LINES.noticeBus, 1.3)
+                self:Floater("突然切出!", -0.8, e.s, 3.8, Config.PAL.perfect, 18, 1.0)
+                Audio.Play("horn", 0.3)
+            end
+        end
+    else
+        if not e.noticed and rem <= Config.NOTICE_DIST then
+            e.noticed = true
+            st:SetFace("focus", 2.2)
+            st:Say(Config.LINES.noticeStatic, 1.4)
+            st:SetFoot(1.45, 0.12, false, "ready")
+        end
+    end
+end
+
 local function decide(self, e)
     local st = self.student
     e.state = "decided"
-    e.intent = st:Roll()
+    e.noticed = true
+    if Config.SUDDEN_EVENTS and Config.SUDDEN_EVENTS[e.kind] then e.triggered = true end
+    e.intent = st:Roll(e.kind)
     e.t = 0
     if e.intent == "good" then
-        st:SetFoot(Student.BRAKE, 0.12)
-        st:SetFace("focus", 1.0)
-        st:Say(Config.LINES.decideOk, 1.2)
+        st:SetFoot(Student.BRAKE, 0.18, false, "brake")
+        st:SetFace("focus", 1.6)
+        st:Say(Config.LINES.decideOk, 1.3)
     elseif e.intent == "late" then
-        st:SetFoot(1.45, 0.0, true)
-        st:SetFace("nervous", 2.0)
+        st:SetFoot(1.25, 0.05, true, "hesitate")
+        st:SetFace("nervous", 2.2)
+        st:Say(Config.LINES.decideLate, 1.4)
     elseif e.intent == "gas" then
-        st:SetFoot(1.7, 0.0)
-        st:SetFace("hum", 1.0)
+        st:SetFoot(1.50, 0.08, true, "search")
+        st:SetFace("nervous", 2.2)
+        st:Say(Config.LINES.searchBrake, 1.3)
         e.actT = Config.GAS_DELAY
     else
-        st:SetFoot(1.55, 0.0)
+        st:SetFoot(1.40, 0.0, true, "search")
+        st:SetFace("nervous", 2.0)
+        st:Say(Config.LINES.searchFreeze, 1.3)
         e.actT = Config.FREEZE_DELAY
     end
     if self.onDecide then self.onDecide(e) end
@@ -446,7 +487,7 @@ local function stepIntent(self, e, dt, rem)
         e.yellT = e.yellT - dt
         if e.yellT < 0 then
             self.mode = "hard"
-            st:SetFoot(Student.BRAKE, 1.0)
+            st:SetFoot(Student.BRAKE, 1.0, false, "brake")
             st:SetFace("nervous", 1.0)
         end
         return
@@ -455,12 +496,12 @@ local function stepIntent(self, e, dt, rem)
     if e.intent == "good" then
         if rem <= brakeDist(v, Config.SOFT_DECEL) + Config.SOFT_GAP then
             self.mode = "soft"
-            st:SetFoot(Student.BRAKE, 0.6)
+            st:SetFoot(Student.BRAKE, 0.6, false, "brake")
         end
     elseif e.intent == "late" then
         if rem <= brakeDist(v, Config.HARD_DECEL) + Config.LATE_GAP then
             self.mode = "hard"
-            st:SetFoot(Student.BRAKE, 1.0)
+            st:SetFoot(Student.BRAKE, 1.0, false, "brake")
             st:SetFace("panic", 0.8)
         end
     elseif e.actT >= 0 then
@@ -468,14 +509,14 @@ local function stepIntent(self, e, dt, rem)
         if e.actT < 0 then
             if e.intent == "gas" then
                 self.mode = "gas"
-                st:SetFoot(Student.GAS, 1.0)
+                st:SetFoot(Student.GAS, 1.0, false, "gas")
                 st:SetFace("panic", 3.0)
                 st:Say(Config.LINES.decideGas, 1.6)
                 self:Floater("轰!", -0.6, self.car.s - Config.CAR_LEN, 0.6, Config.PAL.bad, 26, 0.9)
                 Audio.Play("gas", 0.55)
             else
                 self.mode = "coast"
-                st:SetFoot(1.55, 0.0)
+                st:SetFoot(1.55, 0.0, false, "freeze")
                 st:SetFace("freeze", 3.0)
                 st:Say(Config.LINES.freeze, 1.6)
             end
@@ -499,7 +540,7 @@ local function resolve(self, e, key)
         self.flash, self.flashColor = 0.6, Config.PAL.bad
         self.airbag = 1.3
         st:SetFace("dizzy", 1.6)
-        st:SetFoot(1.5, 0.0)
+        st:SetFoot(1.5, 0.0, false, "cruise")
         Audio.Play("crash", 0.75)
         self.director:RecordTimeline(self.time, { id = "CRASH", name = "撞车事故", deduct = 100, fatal = true }, "crash", e.kind)
         if e.kind == "goose" then
@@ -537,7 +578,7 @@ local function resolve(self, e, key)
         else
             st:SetFace("nervous", 1.2); st:Say(Config.LINES.saved, 1.4)
         end
-        st:SetFoot(Student.BRAKE, 0.5)
+        st:SetFoot(Student.BRAKE, 0.5, false, "brake")
         if key == "perfect" then
             self.shake = 0.5
             self.flash, self.flashColor = 0.35, Config.PAL.perfect
@@ -657,7 +698,7 @@ function Drive:Yell()
     if ok then
         e.yellOk = true
         e.yellT = Config.YELL_REACT + st.tension * 0.004
-        st:SetFoot(1.3, 0.0)
+        st:SetFoot(1.3, 0.0, false, "ready")
         st:SetFace("nervous", 1.0)
         st:Say(Config.LINES.yellOk, 1.2)
     else
@@ -870,10 +911,20 @@ function Drive:Update(dt)
         end
     end
 
-    -- 考点：接近 → 做决定 → 执行
+    -- 考点：提前觉察/突发险情 → 做决定 → 执行
     local rem = self:Remaining()
-    if e and e.state == "approach" and rem <= Config.DECIDE_DIST and car.v > 0.5 then
-        decide(self, e)
+    if e and e.state == "approach" and car.v > 0.5 then
+        notice(self, e, rem)
+        if rem <= Config.DECIDE_DIST then
+            decide(self, e)
+        end
+    end
+    if e and e.sigChangeT and e.sigChangeT >= 0 then
+        e.sigChangeT = e.sigChangeT - dt
+        if e.sigChangeT < 0 then
+            self.env.signal = "red"
+            self:Floater("红灯!", 1.2, e.s, 2.2, Config.PAL.bad, 22, 0.9)
+        end
     end
     if e and e.state == "decided" then
         e.t = e.t + dt
@@ -899,7 +950,7 @@ function Drive:Update(dt)
         self.holdT = self.holdT - dt
         if self.holdT <= 0 then
             self.mode = "cruise"
-            st:SetFoot(Student.GAS, 0.3)
+            st:SetFoot(Student.GAS, 0.3, false, "cruise")
             if self.prev then self.prev.state = "gone" end
             self.prev = self.cur
             if self.prev then self.prev.state = "clear" end
@@ -1006,7 +1057,7 @@ function Drive:Update(dt)
 
     self:UpdateObjects(dt)
     self:UpdateFx(dt)
-    local idle = not (self.cur and self.cur.state == "decided")
+    local idle = not (self.cur and (self.cur.state == "decided" or self.cur.noticed))
     if self.mode == "hold" then idle = false end
     st:Update(dt, idle, self.bonuses.tensionDecayBonus)
     if idle and self.mode == "cruise" then st:IdleFace() end
@@ -1021,16 +1072,23 @@ function Drive:UpdateObjects(dt)
                 e.fh = e.fh + e.fvh * dt
                 e.x = e.x + 6 * dt
                 e.s = e.s + 4 * dt
-            elseif e.state == "approach" or e.state == "decided" then
-                local rem = e.s - self.car.s
-                if rem < 44 and e.x < 0 then e.x = min(0, e.x + 2.2 * dt); e.walk = e.walk + dt end
+            elseif e.triggered or e.state == "decided" then
+                if e.x < 0 then e.x = min(0, e.x + 6.4 * dt); e.walk = e.walk + dt * 2.2 end
             elseif e.state == "clear" then
                 e.x = e.x + 2.4 * dt
                 e.walk = e.walk + dt
             end
             if e.honkT > 0 then
                 e.honkT = e.honkT - dt
-                if e.honkT <= 0 then self:Floater("嘎!", e.x + 0.5, e.s, 1.4, Config.PAL.ink, 20, 0.8) end
+                if e.honkT <= 0 then self:Floater("嘎!", e.x + 0.5, e.s, 1.8, Config.PAL.text, 20, 0.8) end
+            end
+        elseif e and e.kind == "intersection" then
+            if e.triggered or e.state == "decided" then
+                e.ebikeX = max(1.1, (e.ebikeX or 3.8) - 5.2 * dt)
+            end
+        elseif e and (e.kind == "bus_stop" or e.kind == "lane_change") then
+            if e.triggered or e.state == "decided" then
+                e.busX = min(-0.75, (e.busX or -2.3) + 3.6 * dt)
             end
         elseif e and e.kind == "line" and e.state == "clear" then
             e.fade = max(0, e.fade - dt * 2.5)

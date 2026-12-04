@@ -93,6 +93,78 @@ check("gas + perfect brake -> perfect", runOne("gas", perfectBrake) == "perfect"
 check("gas + early brake -> early", runOne("gas", earlyBrake) == "early")
 check("good + early brake -> grab", runOne("good", earlyBrake) == "grab")
 
+-- 2.1 静态障碍智能加成 + 提前觉察 + 找刹车动画过渡 + 突发大鹅冲出
+do
+    local st = Student.New("auntie")
+    local pLine = st:PSuccess(0, Config.EVENT_SMART_BONUS.line)
+    local pGoose = st:PSuccess(0, Config.EVENT_SMART_BONUS.goose)
+    check("static line has higher smart success than sudden goose", pLine > pGoose + 0.10, pLine - pGoose)
+
+    -- 静态桩桶在 36m 提前进入 noticed + focus
+    local st2 = Student.New("auntie")
+    local dNotice = Drive.New(st2, "lesson", { "line" }, nil, { v2Enabled = false })
+    dNotice.car.v = Config.CRUISE
+    local sawFocusBeforeDecide = false
+    for _ = 1, 30 * 10 do
+        dNotice:Update(DT)
+        if dNotice.cur and dNotice.cur.state == "approach" and dNotice.cur.noticed and st2.face == "focus" then
+            sawFocusBeforeDecide = true
+            break
+        end
+    end
+    check("static line triggers noticed + focus before decide", sawFocusBeforeDecide)
+
+    -- gas 错误决策先经历 nervous + search 找刹车，再切换 panic + gas，不救依然撞车
+    local stGas = Student.New("auntie")
+    stGas.Roll = function() return "gas" end
+    local resGas
+    local dGas = Drive.New(stGas, "lesson", { "line" }, function(k) resGas = resGas or k end, { v2Enabled = false })
+    dGas.car.v = Config.CRUISE
+    local sawSearch, sawGasFace = false, false
+    for _ = 1, 30 * 20 do
+        dGas:Update(DT)
+        if dGas.cur and dGas.cur.state == "decided" then
+            if stGas.face == "nervous" and stGas.footState == "search" and stGas.wobble then sawSearch = true end
+            if stGas.face == "panic" and stGas.footState == "gas" then sawGasFace = true end
+        end
+        if resGas then break end
+    end
+    check("gas intent shows search-brake -> panic-gas -> crash", sawSearch and sawGasFace and resGas == "crash")
+
+    -- freeze 错误决策先经历 nervous + search，再切换 freeze + freeze，不救依然撞车
+    local stFrz = Student.New("auntie")
+    stFrz.Roll = function() return "freeze" end
+    local resFrz
+    local dFrz = Drive.New(stFrz, "lesson", { "line" }, function(k) resFrz = resFrz or k end, { v2Enabled = false })
+    dFrz.car.v = Config.CRUISE
+    local sawFrzSearch, sawFrzFace = false, false
+    for _ = 1, 30 * 20 do
+        dFrz:Update(DT)
+        if dFrz.cur and dFrz.cur.state == "decided" then
+            if stFrz.face == "nervous" and stFrz.footState == "search" then sawFrzSearch = true end
+            if stFrz.face == "freeze" and stFrz.footState == "freeze" then sawFrzFace = true end
+        end
+        if resFrz then break end
+    end
+    check("freeze intent shows search-brake -> freeze -> crash", sawFrzSearch and sawFrzFace and resFrz == "crash")
+
+    -- 突发大鹅在 SUDDEN_DIST 之前藏在路边，触发后再冲向路中
+    local stGoose = Student.New("auntie")
+    stGoose.Roll = function() return "gas" end
+    local dGoose = Drive.New(stGoose, "lesson", { "goose" }, nil, { v2Enabled = false })
+    dGoose.car.v = Config.CRUISE
+    local stayedOffRoad, dashedOut = true, false
+    for _ = 1, 30 * 12 do
+        dGoose:Update(DT)
+        local e = dGoose.cur
+        if not e then break end
+        local rem = dGoose:Remaining()
+        if rem > Config.SUDDEN_DIST and e.x > -4.0 then stayedOffRoad = false end
+        if e.triggered and e.x > -3.5 then dashedOut = true; break end
+    end
+    check("sudden goose stays off-road until SUDDEN_DIST then dashes", stayedOffRoad and dashedOut)
+end
+
 do
     local r = runOne("gas", function(d)
         d.student.YellOkChance = function() return 1 end

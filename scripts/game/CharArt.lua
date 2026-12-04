@@ -75,8 +75,25 @@ local function drawComicOverlay(nvg, cx, hy, s, face, t, a)
             local k = (t * 0.8 + i * 0.5) % 1
             musicNote(nvg, cx + s * (1.05 + i * 0.35), hy - s * (0.4 + k * 0.9), s * 0.24, a * (1 - k))
         end
-    elseif face == "nervous" or face == "panic" then
-        sweat(nvg, cx + s * 0.98, hy - s * 0.35 + (t * 0.6 % 1) * s * 0.2, s * 0.17, a)
+    elseif face == "focus" then
+        local bx, by = cx + s * 1.02, hy - s * 0.62
+        fillCircle(nvg, bx, by, s * 0.17, col(PAL.perfect, a * 0.92))
+        Art.TextPlain(nvg, bx, by, "!", max(10, s * 0.24), PAL.ink, a)
+    elseif face == "nervous" then
+        local drop = (t * 0.9 % 1) * s * 0.22
+        sweat(nvg, cx + s * 0.96, hy - s * 0.38 + drop, s * 0.18, a)
+        sweat(nvg, cx - s * 0.96, hy - s * 0.28 + ((t * 0.9 + 0.45) % 1) * s * 0.2, s * 0.14, a * 0.9)
+        -- 额角急躁漫画线（全员通用，强化慌乱感）
+        for side = -1, 1, 2 do
+            nvgBeginPath(nvg)
+            nvgMoveTo(nvg, cx + side * s * 0.72, hy - s * 0.86)
+            nvgLineTo(nvg, cx + side * s * 0.96, hy - s * 1.04)
+            nvgMoveTo(nvg, cx + side * s * 0.86, hy - s * 0.72)
+            nvgLineTo(nvg, cx + side * s * 1.12, hy - s * 0.78)
+            nvgStrokeColor(nvg, col(PAL.bad, a * 0.9)); nvgStrokeWidth(nvg, max(1.5, s * 0.06)); nvgStroke(nvg)
+        end
+    elseif face == "panic" then
+        sweat(nvg, cx + s * 0.98, hy - s * 0.35 + (t * 0.6 % 1) * s * 0.2, s * 0.19, a)
     elseif face == "proud" then
         Art.StarPath(nvg, cx + s * 1.05, hy - s * 0.7, s * 0.2)
         nvgFillColor(nvg, col(PAL.perfect, a * (0.6 + 0.4 * sin(t * 8)))); nvgFill(nvg)
@@ -97,7 +114,8 @@ function CharArt.StudentPortrait(nvg, studentKey, cx, cy, s, face, t, opts)
     local a = opts.alpha or 1
     local shakeX = 0
     if face == "panic" then shakeX = sin(t * 60) * s * 0.04
-    elseif face == "freeze" then shakeX = sin(t * 90) * s * 0.015 end
+    elseif face == "freeze" then shakeX = sin(t * 90) * s * 0.015
+    elseif face == "nervous" then shakeX = sin(t * 32) * s * 0.018 end
     local bob = (face == "hum") and sin(t * 5) * s * 0.03 or 0
     local px, py = cx + shakeX, cy + bob
 
@@ -291,6 +309,31 @@ function CharArt.FootCam(nvg, x, y, w, h, st, t, hint)
         nvgBeginPath(nvg); nvgRoundedRect(nvg, x - 2, y - 2, w + 4, h + 4, 13)
         nvgStrokeColor(nvg, col(PAL.perfect, min(1, hint) * (0.5 + 0.5 * k))); nvgStrokeWidth(nvg, 4); nvgStroke(nvg)
         Art.Text(nvg, x + w / 2, y + h * 0.52, "看脚！", 22, PAL.perfect, min(1, hint))
+    elseif st.footState == "search" or st.footState == "hesitate" or st.footState == "freeze" or st.footState == "gas" then
+        local label, bgCol, txtCol, alpha
+        if st.footState == "search" then
+            label = "左右找刹车!"
+            bgCol, txtCol = PAL.bad, PAL.text
+            alpha = 0.72 + 0.28 * sin(t * 16)
+        elseif st.footState == "hesitate" then
+            label = "犹豫中…"
+            bgCol, txtCol = PAL.warn, PAL.ink
+            alpha = 0.85
+        elseif st.footState == "freeze" then
+            label = "腿僵了!"
+            bgCol, txtCol = PAL.skyTop, PAL.ink
+            alpha = 0.92
+        else
+            label = "踩油门了!"
+            bgCol, txtCol = PAL.bad, PAL.text
+            alpha = 0.82 + 0.18 * sin(t * 18)
+        end
+        local pw, ph = min(w - 14, Art.TextWidth(label, 11) + 18), 19
+        local px, py = x + (w - pw) * 0.5, y + h - ph - 5
+        nvgBeginPath(nvg); nvgRoundedRect(nvg, px, py, pw, ph, ph * 0.5)
+        nvgFillColor(nvg, col(bgCol, alpha)); nvgFill(nvg)
+        nvgStrokeColor(nvg, col(PAL.ink, 0.85)); nvgStrokeWidth(nvg, 1.2); nvgStroke(nvg)
+        Art.TextPlain(nvg, x + w * 0.5, py + ph * 0.5, label, 11, txtCol, 1)
     end
     nvgBeginPath(nvg); nvgRoundedRect(nvg, x, y, w, h, 12)
     nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, 2); nvgStroke(nvg)
