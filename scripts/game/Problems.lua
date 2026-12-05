@@ -11,12 +11,12 @@ Problems.YELL_CMDS = {
 }
 
 Problems.TIERS = {
-    [1] = { tier = 1, name = "D1 新手村", mult = 1.0, maxConcurrent = 1, lead = 1.20, fake = 0.00, chain = 0.00, pileOn = 0.0 },
-    [2] = { tier = 2, name = "D2 上手",   mult = 1.3, maxConcurrent = 2, lead = 1.00, fake = 0.10, chain = 0.10, pileOn = 0.0 },
-    [3] = { tier = 3, name = "D3 熟练",   mult = 1.7, maxConcurrent = 2, lead = 0.85, fake = 0.15, chain = 0.20, pileOn = 1.5 },
-    [4] = { tier = 4, name = "D4 老司机", mult = 2.2, maxConcurrent = 3, lead = 0.70, fake = 0.20, chain = 0.30, pileOn = 2.0 },
-    [5] = { tier = 5, name = "D5 金牌",   mult = 2.8, maxConcurrent = 3, lead = 0.60, fake = 0.25, chain = 0.40, pileOn = 2.5 },
-    [6] = { tier = 6, name = "D6 地狱",   mult = 3.5, maxConcurrent = 4, lead = 0.50, fake = 0.30, chain = 0.50, pileOn = 3.0 },
+    [1] = { tier = 1, name = "D1 新手村", mult = 1.0, maxConcurrent = 1, lead = 3.20, fake = 0.00, chain = 0.00, pileOn = 0.0 },
+    [2] = { tier = 2, name = "D2 上手",   mult = 1.3, maxConcurrent = 2, lead = 2.80, fake = 0.10, chain = 0.10, pileOn = 0.0 },
+    [3] = { tier = 3, name = "D3 熟练",   mult = 1.7, maxConcurrent = 2, lead = 2.40, fake = 0.15, chain = 0.20, pileOn = 1.5 },
+    [4] = { tier = 4, name = "D4 老司机", mult = 2.2, maxConcurrent = 3, lead = 2.00, fake = 0.20, chain = 0.30, pileOn = 2.0 },
+    [5] = { tier = 5, name = "D5 金牌",   mult = 2.8, maxConcurrent = 3, lead = 1.80, fake = 0.25, chain = 0.40, pileOn = 2.5 },
+    [6] = { tier = 6, name = "D6 地狱",   mult = 3.5, maxConcurrent = 4, lead = 1.60, fake = 0.30, chain = 0.50, pileOn = 3.0 },
 }
 
 -- 12 条连锁反应（docs/GDD.md §14.7）

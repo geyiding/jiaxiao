@@ -77,6 +77,7 @@ function Drive.New(student, kind, plan, listener, opts)
         s = 0, v = 0, a = 0, pitch = 0, brakeLight = 0,
         x = 0, yaw = 0, steerBias = 0, coachSteer = 0, prevCoachSteer = 0,
         onSlope = false, rollingBack = false, stalled = false,
+        driftWarn = false,
     }
     d.dash = {
         rpm = 900,
@@ -92,6 +93,7 @@ function Drive.New(student, kind, plan, listener, opts)
     }
     d.mirror = {
         misaligned = false,
+        alert = false,
         rearCarDist = 18,
         rearHonking = false,
         ebikeRight = false,
@@ -268,6 +270,29 @@ local function syncDashFromProblem(self, prob, active)
     end
 end
 
+--- 失败时告诉玩家「本来该做什么」，让玩家能建立因果，而不是只看到「你错了」
+local METHOD_HINTS = {
+    yell      = function(p) return "该喊「" .. (p.yellCmd or "刹车") .. "」" end,
+    brake     = function() return "该踩副刹" end,
+    calm      = function() return "该安抚她" end,
+    handbrake = function() return "该拉手刹" end,
+    steer     = function() return "该扶一把方向" end,
+    point     = function() return "该指给她看" end,
+    doit      = function() return "该替她操作" end,
+}
+local HINT_ORDER = { "yell", "brake", "calm", "handbrake", "steer", "point", "doit" }
+
+local function correctHint(prob)
+    local fixes = prob and prob.fixes or {}
+    for _, k in ipairs(HINT_ORDER) do
+        if contains(fixes, k) then
+            local f = METHOD_HINTS[k]
+            if f then return f(prob) end
+        end
+    end
+    return nil
+end
+
 function Drive:ActivateProblem(prob, forceImmediate)
     if not prob or self:HasActiveProblem(prob.id) then return nil end
     local leadBonus = self.bonuses.leadBonus or 0
@@ -289,14 +314,29 @@ function Drive:ActivateProblem(prob, forceImmediate)
     self.activeProblems[#self.activeProblems + 1] = ap
     self.student:MarkSeen(prob.id)
     syncDashFromProblem(self, prob, true)
-    -- 视觉与语音预警
+    -- 视觉与语音预警（每个通道都要有「主视野可见」的表现，玩家才知道该看哪）
     self.student:Say(prob.line, 1.8)
-    if prob.tell.ch == "face" or prob.tell.ch == "voice" then
+    local ch = prob.tell.ch
+    if ch == "face" or ch == "voice" then
         self.student:SetFace(prob.fatal and "panic" or "nervous", 1.8)
-    elseif prob.tell.ch == "foot" then
+    elseif ch == "foot" then
         self.student:SetFoot(prob.id == "D01" and Student.GAS or 1.5, 0.2, true)
-    elseif prob.tell.ch == "hand" then
+    elseif ch == "hand" then
         self.car.steerBias = (random() < 0.5 and -1 or 1) * 0.42
+        self.student:SetFace("nervous", 1.6)
+    elseif ch == "dash" then
+        -- 仪表类：让对应指示灯闪烁，并让学员紧张地瞟仪表
+        syncDashFromProblem(self, prob, true)
+        self.student:SetFace("nervous", 1.8)
+    elseif ch == "mirror" then
+        -- 后视镜类：后视镜出现红框/后车逼近
+        self.mirror.alert = true
+        self.student:SetFace("nervous", 1.6)
+        self.student:Say("后…后面有车？", 1.6)
+    elseif ch == "road" then
+        -- 路面类：车身开始跑偏，提示玩家注意方向
+        self.car.steerBias = (random() < 0.5 and -1 or 1) * 0.28
+        self.car.driftWarn = true
     end
     return ap
 end
@@ -309,6 +349,8 @@ function Drive:ResolveProblem(ap, method, success)
     syncDashFromProblem(self, prob, false)
     self.car.steerBias = 0
     self.car.rollingBack = false
+    self.car.driftWarn = false
+    self.mirror.alert = false
 
     if prob.isStatus and not success then
         self.statuses[prob.id] = 6.0
@@ -344,7 +386,7 @@ function Drive:ResolveProblem(ap, method, success)
                 self:Banner("扣" .. prob.deduct .. "分 · " .. prob.name, "warn", "注意细节", 1.3)
             end
         else
-            self:Banner("失误：" .. prob.name, prob.fatal and "bad" or "warn", prob.line, 1.3)
+            self:Banner("失误：" .. prob.name, prob.fatal and "bad" or "warn", correctHint(prob) or prob.line, 1.6)
         end
         if prob.fatal then Audio.Play("crash", 0.6) else Audio.Play("horn", 0.45) end
         self.director:RecordTimeline(self.time, prob, "miss", prob.line)

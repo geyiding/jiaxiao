@@ -155,7 +155,7 @@ function MirrorView:Render(nvg)
     local d = Game.drive
     local m = d and d.mirror or {}
     local t = Game.clock
-    local alert = m.misaligned or m.rearHonking or m.ebikeRight or m.ambulance
+    local alert = m.misaligned or m.rearHonking or m.ebikeRight or m.ambulance or m.alert
 
     AssetLoader.DrawNineSlice(nvg, alert and "cell_sel" or "cell", l.x, l.y, l.w, l.h, 0.94)
     nvgSave(nvg)
@@ -169,6 +169,8 @@ function MirrorView:Render(nvg)
     local cx, cy = l.x + l.w * 0.5, l.y + l.h * 0.62
     if m.misaligned then
         Art.TextPlain(nvg, cx, cy, "镜歪了!", 12, PAL.warn, 1)
+    elseif m.alert then
+        Art.TextPlain(nvg, cx, cy, "注意后方!", 11, PAL.perfect, 1)
     elseif m.ambulance then
         local flash = (sin(t * 16) > 0) and PAL.bad or PAL.skyTop
         Art.FillCircle(nvg, cx, cy - 4, 10, Art.col(flash))
@@ -265,6 +267,19 @@ function DashStrip:Render(nvg)
         nvgFillColor(nvg, Art.col(bgCol, alpha * 0.28)); nvgFill(nvg)
         nvgStrokeColor(nvg, Art.col(bgCol, alpha)); nvgStrokeWidth(nvg, warn and 2 or 1); nvgStroke(nvg)
         Art.TextPlain(nvg, sx + slotW * 0.5, l.y + l.h * 0.5, item.label, 12, warn and PAL.text or bgCol, min(1, alpha + 0.25))
+    end
+
+    -- 仪表类前兆：整条脉动高亮，引导玩家看这里
+    if d then
+        for _, ap in ipairs(d.activeProblems or {}) do
+            local ch = ap.def and ap.def.tell and ap.def.tell.ch
+            if not ap.resolved and ap.state == "tell" and ch == "dash" then
+                local a = 0.45 + 0.45 * sin(t * 12)
+                nvgBeginPath(nvg); nvgRoundedRect(nvg, l.x + 1, l.y + 1, l.w - 2, l.h - 2, 9)
+                nvgStrokeColor(nvg, Art.col(PAL.perfect, a)); nvgStrokeWidth(nvg, 2.5); nvgStroke(nvg)
+                break
+            end
+        end
     end
 end
 
@@ -387,6 +402,42 @@ function CabinView:Render(nvg)
     -- 脚部特写
     local fx, fy = x + lw + 4, y + 6
     CharArt.FootCam(nvg, fx, fy, w - lw - 10, h - 12, st, t, Game.footHintT)
+
+    -- 前兆引导：告诉玩家「现在该看哪」，而不是事后才弹「你错了」
+    if d then
+        local tellAp = nil
+        for _, ap in ipairs(d.activeProblems or {}) do
+            if not ap.resolved and ap.state == "tell" then tellAp = ap; break end
+        end
+        if tellAp then
+            local TELL_HINT = {
+                foot = "看脚！", hand = "看手！", dash = "看仪表！",
+                mirror = "看后视镜！", face = "看她的脸！", voice = "听她说！", road = "看路！",
+            }
+            local ch = tellAp.def and tellAp.def.tell and tellAp.def.tell.ch
+            local label = TELL_HINT[ch] or "注意！"
+            local pulse = 0.72 + 0.28 * sin(t * 10)
+            local bw = 84
+            AssetLoader.DrawNineSlice(nvg, "pill", x + 8, y + 26, bw, 20, pulse)
+            Art.TextPlain(nvg, x + 8 + bw * 0.5, y + 36, label, 11, PAL.perfect, 1)
+
+            -- 高亮对应观察区
+            local hx2, hy2, hw2, hh2
+            if ch == "foot" then
+                hx2, hy2, hw2, hh2 = fx, fy, w - lw - 10, h - 12
+            elseif ch == "face" or ch == "voice" then
+                hx2, hy2, hw2, hh2 = x + lw * 0.12, y + h * 0.08, lw * 0.76, h * 0.72
+            elseif ch == "hand" then
+                hx2, hy2, hw2, hh2 = hx - s * 2.1, hy + s * 1.25, s * 4.2, s * 2.0
+            end
+            if hx2 then
+                nvgBeginPath(nvg)
+                nvgRoundedRect(nvg, hx2, hy2, hw2, hh2, 8)
+                nvgStrokeColor(nvg, Art.col(PAL.perfect, 0.45 + 0.45 * pulse))
+                nvgStrokeWidth(nvg, 2.5); nvgStroke(nvg)
+            end
+        end
+    end
 
     -- 台词气泡
     if st.bubble then
