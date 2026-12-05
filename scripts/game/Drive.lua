@@ -27,6 +27,24 @@ local PHASE_MAP = {
     parallel     = "sub2",
     slope        = "sub2",
     scurve       = "sub2",
+    -- v0.3 补全的考点类型（让 turn/start/shift/prestart/park 五类问题不再是死数据）
+    start        = "start",
+    turn         = "turn",
+    park         = "park",
+    shift        = "shift",
+}
+
+-- 一个考点可以从多个阶段池里抽问题（例如「起步」同时覆盖上车准备 A 类 + 起步操作 B 类）
+local PHASE_POOL = {
+    start = { "prestart", "start" },
+    shift = { "shift", "cruise" },
+}
+
+-- 操作型考点：不产生实体碰撞，车开过即通过；玩家需在问题时间窗内用喊话/安抚/手刹化解
+local SOFT_KINDS = {
+    start = true,
+    shift = true,
+    park  = true,
 }
 
 local function contains(tbl, val)
@@ -147,7 +165,7 @@ function Drive.New(student, kind, plan, listener, opts)
         d:AdvanceLightSim()
     end
 
-    d:Spawn(Config.FIRST_SPAWN)
+    d:Spawn(d.plan[1] == "start" and Config.START_SPAWN or Config.FIRST_SPAWN)
     student:SetFoot(Student.GAS, 0.3)
     student:Say(d.exam and Config.LINES.exam or Config.LINES.start, 1.4)
     return d
@@ -193,10 +211,19 @@ end
 -- 问题表驱动核心（v0.2~v0.5）
 ---------------------------------------------------------------------------
 function Drive:StatusMultForPhase(phase)
+    local function hit(p)
+        if type(phase) == "table" then
+            for _, v in ipairs(phase) do
+                if v == p then return true end
+            end
+            return false
+        end
+        return phase == p
+    end
     local m = 1.0
     if self.statuses["K03"] then m = m * 1.8 end
-    if self.statuses["K01"] and phase == "cruise" then m = m * 1.5 end
-    if self.statuses["A03"] and (phase == "lane" or phase == "turn" or phase == "exit") then m = m * 2.0 end
+    if self.statuses["K01"] and hit("cruise") then m = m * 1.5 end
+    if self.statuses["A03"] and (hit("lane") or hit("turn") or hit("exit")) then m = m * 2.0 end
     return m
 end
 
@@ -363,6 +390,7 @@ function Drive:Spawn(ahead)
         coachSaved = false, coachGrab = false, yellOk = false, yellT = -1,
         gap = 0, gapText = nil, result = nil,
         x = 0, fade = 1, fly = false, fh = 0, fvh = 0, walk = 0, honkT = 0,
+        soft = SOFT_KINDS[kind] == true,
     }
     if kind == "goose" then e.x = -4.4 end
     if kind == "intersection" then
@@ -388,7 +416,7 @@ function Drive:Spawn(ahead)
 
     -- 完整问题表驱动：为当前阶段抽选问题
     if self.v2Enabled then
-        local phase = PHASE_MAP[kind] or "cruise"
+        local phase = PHASE_POOL[kind] or PHASE_MAP[kind] or "cruise"
         if self.exam and self.murphyUsed == 0 and self.nextIdx > 2 then
             self.murphyUsed = 1
             self:ActivateProblem(self.director:PickMurphyProblem(self), false)
@@ -419,6 +447,14 @@ end
 
 local function brakeDist(v, a) return v * v / (2 * a) end
 
+-- 新考点类型的预警台词（避免统一说「前面有障碍」）
+local KIND_NOTICE_LINES = {
+    start = "起步前检查一下…",
+    turn  = "前面路口，慢点…",
+    park  = "靠边停车咯…",
+    shift = "注意换挡…",
+}
+
 local function notice(self, e, rem)
     local st = self.student
     if Config.SUDDEN_EVENTS and Config.SUDDEN_EVENTS[e.kind] then
@@ -446,7 +482,7 @@ local function notice(self, e, rem)
         if not e.noticed and rem <= Config.NOTICE_DIST then
             e.noticed = true
             st:SetFace("focus", 2.2)
-            st:Say(Config.LINES.noticeStatic, 1.4)
+            st:Say(KIND_NOTICE_LINES[e.kind] or Config.LINES.noticeStatic, 1.4)
             st:SetFoot(1.45, 0.12, false, "ready")
         end
     end
@@ -596,6 +632,26 @@ local function resolve(self, e, key)
     end
     self:Banner(info.banner, info.color, e.gapText, key == "perfect" and 1.6 or 1.3)
     if self.listener then self.listener(key, e) end
+end
+
+--- 操作型考点通过：不撞车，未化解的问题按失误结算，然后照常生成下一个考点
+function Drive:PassEvent(e)
+    -- 倒序遍历：ResolveProblem 可能触发连锁反应往列表尾部追加，不影响已访问的索引
+    for i = #self.activeProblems, 1, -1 do
+        local ap = self.activeProblems[i]
+        if ap and not ap.resolved then
+            self:ResolveProblem(ap, "miss", false)
+        end
+    end
+    e.state = "clear"
+    e.result = e.result or "pass"
+    self.prev = e
+    self.cur = nil
+    if self.nextIdx <= #self.plan and not (self.exam and self.crashed) then
+        self:Spawn(Config.SPAWN_AHEAD)
+    else
+        self.endT = (self.exam and self.crashed) and 0.3 or Config.END_DRIVE
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -1008,7 +1064,10 @@ function Drive:Update(dt)
     if e and (e.state == "decided" or e.state == "approach") then
         -- gapReal = 玩家眼中「车头顶端」到障碍物的真实距离（见 Config.CAR_PROBE）
         local gapReal = e.s - car.s + Config.CAR_PROBE
-        if gapReal <= 0 and (car.v > 0.2 or e.state == "decided") then
+        if gapReal <= 0 and e.soft then
+            -- 操作型考点（起步/换挡/靠边停车）：不产生实体碰撞，开过即通过
+            self:PassEvent(e)
+        elseif gapReal <= 0 and (car.v > 0.2 or e.state == "decided") then
             e.gap = 0
             resolve(self, e, "crash")
         elseif car.v <= 0 and e.state == "decided" then

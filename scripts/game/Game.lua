@@ -17,9 +17,9 @@ local Game = {}
 
 local LESSON_PLANS = {
     sub3 = {
-        { "line", "intersection", "goose", "lane_change" },
-        { "bus_stop", "intersection", "line", "park_exit" },
-        { "night_road", "intersection", "goose", "park_exit" },
+        { "start", "line", "turn", "goose", "park" },
+        { "start", "lane_change", "intersection", "shift", "park_exit" },
+        { "night_road", "turn", "shift", "goose", "park" },
     },
     sub2 = {
         { "reverse_bay", "parallel", "slope", "scurve" },
@@ -29,7 +29,7 @@ local LESSON_PLANS = {
 }
 
 local EXAM_PLANS = {
-    sub3 = { "intersection", "lane_change", "night_road", "park_exit" },
+    sub3 = { "start", "turn", "intersection", "park", "park_exit" },
     sub2 = { "reverse_bay", "parallel", "slope", "scurve" },
 }
 

@@ -180,6 +180,52 @@ local function drawEventGround(nvg, e)
                 nvgFillColor(nvg, col(PAL.lineWhite, 0.78)); nvgFill(nvg)
             end
         end
+
+        -- 起步：粗起步线
+        if e.kind == "start" then
+            quadGround(nvg, -Config.ROAD_HALF_W + 0.15, Config.ROAD_HALF_W - 0.15, zl + 0.6, zl - 0.1)
+            nvgFillColor(nvg, col(PAL.lineWhite, 0.95)); nvgFill(nvg)
+        end
+
+        -- 转弯：右侧伸出的横向支路
+        if e.kind == "turn" then
+            quadGround(nvg, Config.ROAD_HALF_W - 0.15, Config.ROAD_HALF_W + 6.5, zl + 2.8, zl - 2.8)
+            nvgFillColor(nvg, col(PAL.asphalt)); nvgFill(nvg)
+            quadGround(nvg, Config.ROAD_HALF_W - 0.15, Config.ROAD_HALF_W + 6.5, zl + 2.8, zl + 2.5)
+            nvgFillColor(nvg, col(PAL.lineYellow)); nvgFill(nvg)
+            quadGround(nvg, Config.ROAD_HALF_W - 0.15, Config.ROAD_HALF_W + 6.5, zl - 2.5, zl - 2.8)
+            nvgFillColor(nvg, col(PAL.lineYellow)); nvgFill(nvg)
+            -- 右转引导箭头
+            for i = 0, 3 do
+                local zz = zl - 1.2 + i * 0.9
+                quadGround(nvg, 0.55, 0.85, zz + 0.55, zz)
+                nvgFillColor(nvg, col(PAL.lineWhite, 0.85)); nvgFill(nvg)
+            end
+        end
+
+        -- 靠边停车：右侧停车框（纵向虚线 + 前后横线）
+        if e.kind == "park" then
+            local x1 = Config.ROAD_HALF_W - 2.1
+            local x2 = Config.ROAD_HALF_W - 0.25
+            for i = 0, 4 do
+                local z1 = zl - 2.6 + i * 1.2
+                quadGround(nvg, x1, x1 + 0.08, z1 + 0.75, z1)
+                nvgFillColor(nvg, col(PAL.lineWhite, 0.8)); nvgFill(nvg)
+            end
+            quadGround(nvg, x1, x2, zl + 2.7, zl + 2.62)
+            nvgFillColor(nvg, col(PAL.lineWhite, 0.9)); nvgFill(nvg)
+            quadGround(nvg, x1, x2, zl - 2.62, zl - 2.7)
+            nvgFillColor(nvg, col(PAL.lineWhite, 0.9)); nvgFill(nvg)
+        end
+
+        -- 换挡：减速带横条纹
+        if e.kind == "shift" then
+            for i = 0, 2 do
+                local z1 = zl - 1.5 + i * 1.15
+                quadGround(nvg, -Config.ROAD_HALF_W + 0.3, Config.ROAD_HALF_W - 0.3, z1 + 0.5, z1)
+                nvgFillColor(nvg, col(PAL.lineYellow, 0.85)); nvgFill(nvg)
+            end
+        end
     end
 end
 
@@ -228,6 +274,37 @@ local function drawEventObjects(nvg, e, d, t, front)
         if e.triggered and not e.fly and (e.state == "approach" or e.state == "decided") then
             drawSuddenWarn(nvg, x, y - sc * 1.45, sc, t)
         end
+    elseif e.kind == "start" then
+        -- 起步点两侧小旗
+        for side = -1, 1, 2 do
+            local fx, fy = P(side * (Config.ROAD_HALF_W + 0.75), 0, z)
+            local fs = Sc(0, z) * PROP_SCALE
+            local h = fs * 2.1
+            nvgBeginPath(nvg); nvgMoveTo(nvg, fx, fy); nvgLineTo(nvg, fx, fy - h)
+            nvgStrokeColor(nvg, col(PAL.ink, 0.9)); nvgStrokeWidth(nvg, max(1.4, fs * 0.12)); nvgStroke(nvg)
+            nvgBeginPath(nvg)
+            nvgMoveTo(nvg, fx, fy - h)
+            nvgLineTo(nvg, fx + fs * 1.15, fy - h + fs * 0.34)
+            nvgLineTo(nvg, fx, fy - h + fs * 0.68)
+            nvgClosePath(nvg)
+            nvgFillColor(nvg, col(side > 0 and PAL.bad or PAL.good)); nvgFill(nvg)
+            nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, max(1, fs * 0.08)); nvgStroke(nvg)
+        end
+    elseif e.kind == "turn" then
+        -- 右转指示牌
+        local sx, sy = P(Config.ROAD_HALF_W + 1.0, 0, z - 0.8)
+        local ss = Sc(0, z - 0.8) * PROP_SCALE
+        fillCircle(nvg, sx, sy - ss * 1.55, ss * 0.55, col(PAL.text))
+        nvgBeginPath(nvg); nvgCircle(nvg, sx, sy - ss * 1.55, ss * 0.55); inkStroke(nvg, 1.4)
+        Art.TextPlain(nvg, sx, sy - ss * 1.55, "↱", ss * 0.85, PAL.bad, 1)
+    elseif e.kind == "park" then
+        -- 蓝色 P 牌
+        local px, py = P(Config.ROAD_HALF_W + 0.65, 0, z - 0.6)
+        local ps = Sc(0, z - 0.6) * PROP_SCALE
+        nvgBeginPath(nvg)
+        nvgRoundedRect(nvg, px - ps * 0.42, py - ps * 2.0, ps * 0.84, ps * 0.84, ps * 0.14)
+        nvgFillColor(nvg, col(PAL.good)); nvgFill(nvg); inkStroke(nvg, 1.3)
+        Art.TextPlain(nvg, px, py - ps * 1.58, "P", ps * 0.6, PAL.text, 1, nil, true)
     end
 end
 
@@ -253,6 +330,22 @@ local function drawCar(nvg, car, shakeX)
     if car.yaw and car.yaw ~= 0 then nvgRotate(nvg, car.yaw * 0.35) end
 
     if AssetLoader.DrawSprite(nvg, "image/car/coach_car.png", -carW * 0.5, -carH * 0.92, carW, carH) then
+        -- 左右后视镜（镜壳 + 镜面 + 支杆）
+        local mw, mh = carW * 0.17, carH * 0.12
+        for side = -1, 1, 2 do
+            local mx = side * carW * 0.55
+            local my = -carH * 0.62
+            nvgBeginPath(nvg)
+            nvgMoveTo(nvg, side * carW * 0.43, my + mh * 0.45)
+            nvgLineTo(nvg, mx - side * mw * 0.45, my + mh * 0.2)
+            nvgStrokeColor(nvg, col(PAL.ink, 0.85)); nvgStrokeWidth(nvg, max(1, carW * 0.02)); nvgStroke(nvg)
+            nvgBeginPath(nvg)
+            nvgRoundedRect(nvg, mx - mw * 0.5, my - mh * 0.5, mw, mh, mh * 0.38)
+            nvgFillColor(nvg, col(PAL.carWhite)); nvgFill(nvg); inkStroke(nvg, 1.1)
+            nvgBeginPath(nvg)
+            nvgRoundedRect(nvg, mx - mw * 0.33, my - mh * 0.33, mw * 0.66, mh * 0.66, mh * 0.26)
+            nvgFillColor(nvg, col(PAL.glass, 0.92)); nvgFill(nvg)
+        end
         -- 车顶灯牌「教练车」与车尾「学」字牌（由代码精准叠加）
         Art.TextPlain(nvg, 0, -carH * 0.835, "教练车", max(8, carW * 0.08), PAL.bad, 1)
         Art.TextPlain(nvg, 0, -carH * 0.29, "学", max(9, carW * 0.10), PAL.ink, 1)

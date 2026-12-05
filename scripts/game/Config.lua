@@ -82,6 +82,7 @@ Config.LATE_GAP = 0.4
 
 Config.SPAWN_AHEAD = 50
 Config.FIRST_SPAWN = 44
+Config.START_SPAWN = 30        -- 起步考点：车还在低速，近距离就给"起步"问题
 Config.NOTICE_DIST = 36
 Config.SUDDEN_DIST = 27
 Config.DECIDE_DIST = 25

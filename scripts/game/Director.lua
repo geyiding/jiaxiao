@@ -101,9 +101,21 @@ local function canCoexist(activeProblems, candidate)
     return true
 end
 
+--- 阶段匹配：phase 可以是字符串（严格相等），也可以是阶段池数组（任一命中）
+local function phaseMatches(prob, phase)
+    if not phase then return true end
+    if type(phase) == "table" then
+        for _, p in ipairs(phase) do
+            if prob.phase == p then return true end
+        end
+        return false
+    end
+    return prob.phase == phase
+end
+
 local function matchesSubjectAndPhase(prob, subject, phase, student, tier)
     if prob.subject ~= "both" and prob.subject ~= subject then return false end
-    if phase and prob.phase ~= phase then return false end
+    if not phaseMatches(prob, phase) then return false end
     local isSig = student.def.signature and student.def.signature[prob.id]
     if prob.examOnly then return false end
     if not isSig and prob.tier > tier then return false end
