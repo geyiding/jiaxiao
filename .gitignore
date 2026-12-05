@@ -8,6 +8,12 @@ logs/.nfs*
 .sce/logs/
 .sce/build/build_steps/__pycache__/
 
+# Local runtime data & agent verification artifacts
+saves/
+assets/screenshots/
+scripts/_shot_*.lua
+scripts/_shot_*.lua.meta
+
 # Temp & swap files
 .tmp/
 *.crswap
