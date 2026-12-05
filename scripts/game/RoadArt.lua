@@ -331,20 +331,23 @@ local function drawCar(nvg, car, shakeX)
 
     if AssetLoader.DrawSprite(nvg, "image/car/coach_car.png", -carW * 0.5, -carH * 0.92, carW, carH) then
         -- 左右后视镜（镜壳 + 镜面 + 支杆）
-        local mw, mh = carW * 0.17, carH * 0.12
+        local mw, mh = carW * 0.2, carH * 0.145
         for side = -1, 1, 2 do
-            local mx = side * carW * 0.55
-            local my = -carH * 0.62
+            local mx = side * carW * 0.56
+            local my = -carH * 0.66
             nvgBeginPath(nvg)
-            nvgMoveTo(nvg, side * carW * 0.43, my + mh * 0.45)
-            nvgLineTo(nvg, mx - side * mw * 0.45, my + mh * 0.2)
-            nvgStrokeColor(nvg, col(PAL.ink, 0.85)); nvgStrokeWidth(nvg, max(1, carW * 0.02)); nvgStroke(nvg)
+            nvgMoveTo(nvg, side * carW * 0.43, my + mh * 0.5)
+            nvgLineTo(nvg, mx - side * mw * 0.45, my + mh * 0.25)
+            nvgStrokeColor(nvg, col(PAL.ink, 0.9)); nvgStrokeWidth(nvg, max(1, carW * 0.022)); nvgStroke(nvg)
             nvgBeginPath(nvg)
-            nvgRoundedRect(nvg, mx - mw * 0.5, my - mh * 0.5, mw, mh, mh * 0.38)
-            nvgFillColor(nvg, col(PAL.carWhite)); nvgFill(nvg); inkStroke(nvg, 1.1)
+            nvgRoundedRect(nvg, mx - mw * 0.5, my - mh * 0.5, mw, mh, mh * 0.4)
+            nvgFillColor(nvg, col(PAL.carWhite)); nvgFill(nvg); inkStroke(nvg, 1.2)
             nvgBeginPath(nvg)
-            nvgRoundedRect(nvg, mx - mw * 0.33, my - mh * 0.33, mw * 0.66, mh * 0.66, mh * 0.26)
-            nvgFillColor(nvg, col(PAL.glass, 0.92)); nvgFill(nvg)
+            nvgRoundedRect(nvg, mx - mw * 0.38, my - mh * 0.36, mw * 0.76, mh * 0.72, mh * 0.3)
+            nvgFillColor(nvg, col(PAL.glass)); nvgFill(nvg)
+            nvgBeginPath(nvg)
+            nvgRoundedRect(nvg, mx - mw * 0.3, my - mh * 0.3, mw * 0.3, mh * 0.16, mh * 0.08)
+            nvgFillColor(nvg, col(PAL.text, 0.55)); nvgFill(nvg)
         end
         -- 车顶灯牌「教练车」与车尾「学」字牌（由代码精准叠加）
         Art.TextPlain(nvg, 0, -carH * 0.835, "教练车", max(8, carW * 0.08), PAL.bad, 1)
