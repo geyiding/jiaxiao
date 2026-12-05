@@ -1006,16 +1006,17 @@ function Drive:Update(dt)
     -- 判定：撞 / 停
     e = self.cur
     if e and (e.state == "decided" or e.state == "approach") then
-        rem = e.s - car.s
-        if rem <= 0 and (car.v > 0.2 or e.state == "decided") then
+        -- gapReal = 玩家眼中「车头顶端」到障碍物的真实距离（见 Config.CAR_PROBE）
+        local gapReal = e.s - car.s + Config.CAR_PROBE
+        if gapReal <= 0 and (car.v > 0.2 or e.state == "decided") then
             e.gap = 0
             resolve(self, e, "crash")
         elseif car.v <= 0 and e.state == "decided" then
-            e.gap = rem
+            e.gap = gapReal
             local key
             if e.coachSaved then
-                if rem <= Config.PERFECT_GAP then key = "perfect"
-                elseif rem <= Config.GOOD_GAP then key = "save"
+                if gapReal <= Config.PERFECT_GAP then key = "perfect"
+                elseif gapReal <= Config.GOOD_GAP then key = "save"
                 else key = "early" end
             elseif e.coachGrab then key = "grab"
             elseif e.yellOk then key = "yell"
@@ -1032,11 +1033,11 @@ function Drive:Update(dt)
         end
     end
 
-    -- 子弹时间
+    -- 子弹时间（同样按视觉车头距离，保证和撞车判定同步）
     self.slowTarget = 1
     e = self.cur
     if e and e.state == "decided" and not self.coachBrake and not self:StudentBraking() and e.yellT < 0 then
-        local u = (e.s - car.s) - brakeDist(car.v, coachDecel)
+        local u = (e.s - car.s + Config.CAR_PROBE) - brakeDist(car.v, coachDecel)
         if u < Config.SLOWMO_U and car.v > Config.SLOWMO_V then self.slowTarget = Config.SLOWMO_SCALE end
     end
 

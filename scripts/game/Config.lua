@@ -96,6 +96,11 @@ Config.YELL_REACT = 0.45
 Config.PERFECT_GAP = 1.5
 Config.GOOD_GAP = 4.0
 
+-- 碰撞探针补偿：car.s 对应渲染 z=Z_FRONT(8.0)，但车贴图顶部（玩家眼中的「车头」）
+-- 实际投影在 z≈5.35，两者相差约 2.65m。旧逻辑用探针点撞车，视觉上会提前 2.65m 判定。
+-- 判定 / 停车间距 / 子弹时间统一用 (e.s - car.s + CAR_PROBE)，即「视觉车头到障碍物」的真实距离。
+Config.CAR_PROBE = 2.65
+
 Config.SLOWMO_U = 3.0
 Config.SLOWMO_V = 2.5
 Config.SLOWMO_SCALE = 0.3
