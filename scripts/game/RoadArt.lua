@@ -275,23 +275,26 @@ local function drawEventObjects(nvg, e, d, t, front)
             drawSuddenWarn(nvg, x, y - sc * 1.45, sc, t)
         end
     elseif e.kind == "start" then
-        -- 起步点两侧小旗
-        for side = -1, 1, 2 do
-            local fx, fy = P(side * (Config.ROAD_HALF_W + 0.75), 0, z)
-            local fs = Sc(0, z) * PROP_SCALE
-            local h = fs * 2.1
-            nvgBeginPath(nvg); nvgMoveTo(nvg, fx, fy); nvgLineTo(nvg, fx, fy - h)
-            nvgStrokeColor(nvg, col(PAL.ink, 0.9)); nvgStrokeWidth(nvg, max(1.4, fs * 0.12)); nvgStroke(nvg)
-            nvgBeginPath(nvg)
-            nvgMoveTo(nvg, fx, fy - h)
-            nvgLineTo(nvg, fx + fs * 1.15, fy - h + fs * 0.34)
-            nvgLineTo(nvg, fx, fy - h + fs * 0.68)
-            nvgClosePath(nvg)
-            nvgFillColor(nvg, col(side > 0 and PAL.bad or PAL.good)); nvgFill(nvg)
-            nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, max(1, fs * 0.08)); nvgStroke(nvg)
+        -- 起步点两侧小旗（车开过近处后不再绘制，避免透视放大成巨旗）
+        if z >= 4.5 then
+            for side = -1, 1, 2 do
+                local fx, fy = P(side * (Config.ROAD_HALF_W + 0.75), 0, z)
+                local fs = min(Sc(0, z) * PROP_SCALE, 42)
+                local h = fs * 2.1
+                nvgBeginPath(nvg); nvgMoveTo(nvg, fx, fy); nvgLineTo(nvg, fx, fy - h)
+                nvgStrokeColor(nvg, col(PAL.ink, 0.9)); nvgStrokeWidth(nvg, max(1.4, fs * 0.12)); nvgStroke(nvg)
+                nvgBeginPath(nvg)
+                nvgMoveTo(nvg, fx, fy - h)
+                nvgLineTo(nvg, fx + fs * 1.15, fy - h + fs * 0.34)
+                nvgLineTo(nvg, fx, fy - h + fs * 0.68)
+                nvgClosePath(nvg)
+                nvgFillColor(nvg, col(side > 0 and PAL.bad or PAL.good)); nvgFill(nvg)
+                nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, max(1, fs * 0.08)); nvgStroke(nvg)
+            end
         end
     elseif e.kind == "turn" then
         -- 右转指示牌（程序化箭头，避免字体缺字形）
+        if z >= 4.5 then
         local sx, sy = P(Config.ROAD_HALF_W + 1.0, 0, z - 0.8)
         local ss = Sc(0, z - 0.8) * PROP_SCALE
         local cy = sy - ss * 1.55
@@ -311,14 +314,17 @@ local function drawEventObjects(nvg, e, d, t, front)
         nvgLineTo(nvg, sx + r * 0.16, cy - r * 0.08)
         nvgClosePath(nvg)
         nvgFillColor(nvg, col(PAL.bad)); nvgFill(nvg)
+        end
     elseif e.kind == "park" then
         -- 蓝色 P 牌
+        if z >= 4.5 then
         local px, py = P(Config.ROAD_HALF_W + 0.65, 0, z - 0.6)
         local ps = Sc(0, z - 0.6) * PROP_SCALE
         nvgBeginPath(nvg)
         nvgRoundedRect(nvg, px - ps * 0.42, py - ps * 2.0, ps * 0.84, ps * 0.84, ps * 0.14)
         nvgFillColor(nvg, col(PAL.good)); nvgFill(nvg); inkStroke(nvg, 1.3)
         Art.TextPlain(nvg, px, py - ps * 1.58, "P", ps * 0.6, PAL.text, 1, nil, true)
+        end
     end
 end
 
