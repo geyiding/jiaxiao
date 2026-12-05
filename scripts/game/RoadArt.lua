@@ -291,12 +291,26 @@ local function drawEventObjects(nvg, e, d, t, front)
             nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, max(1, fs * 0.08)); nvgStroke(nvg)
         end
     elseif e.kind == "turn" then
-        -- 右转指示牌
+        -- 右转指示牌（程序化箭头，避免字体缺字形）
         local sx, sy = P(Config.ROAD_HALF_W + 1.0, 0, z - 0.8)
         local ss = Sc(0, z - 0.8) * PROP_SCALE
-        fillCircle(nvg, sx, sy - ss * 1.55, ss * 0.55, col(PAL.text))
-        nvgBeginPath(nvg); nvgCircle(nvg, sx, sy - ss * 1.55, ss * 0.55); inkStroke(nvg, 1.4)
-        Art.TextPlain(nvg, sx, sy - ss * 1.55, "↱", ss * 0.85, PAL.bad, 1)
+        local cy = sy - ss * 1.55
+        local r = ss * 0.58
+        fillCircle(nvg, sx, cy, r, col(PAL.text))
+        nvgBeginPath(nvg); nvgCircle(nvg, sx, cy, r); inkStroke(nvg, 1.4)
+        local ax = sx - r * 0.30
+        nvgBeginPath(nvg)
+        nvgMoveTo(nvg, ax, cy + r * 0.52)
+        nvgLineTo(nvg, ax, cy - r * 0.08)
+        nvgQuadTo(nvg, ax, cy - r * 0.42, ax + r * 0.36, cy - r * 0.42)
+        nvgLineTo(nvg, sx + r * 0.30, cy - r * 0.42)
+        nvgStrokeColor(nvg, col(PAL.bad)); nvgStrokeWidth(nvg, max(1.6, r * 0.24)); nvgStroke(nvg)
+        nvgBeginPath(nvg)
+        nvgMoveTo(nvg, sx + r * 0.62, cy - r * 0.42)
+        nvgLineTo(nvg, sx + r * 0.16, cy - r * 0.76)
+        nvgLineTo(nvg, sx + r * 0.16, cy - r * 0.08)
+        nvgClosePath(nvg)
+        nvgFillColor(nvg, col(PAL.bad)); nvgFill(nvg)
     elseif e.kind == "park" then
         -- 蓝色 P 牌
         local px, py = P(Config.ROAD_HALF_W + 0.65, 0, z - 0.6)
