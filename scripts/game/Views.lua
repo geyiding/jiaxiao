@@ -2,10 +2,10 @@
 -- 自定义 UI 控件（只读状态并绘制，零重建、零帧内建表）：
 --   NineSlice   商业化九宫格材质框（4+1套件）
 --   RedDot      未读红点角标
---   RoadView    路况（2.5D 路考 / 科目二正俯视自动切换）+ 点击指点
---   MirrorView  后视镜小窗（暗雷情报 + 点击指点）
---   DashStrip   仪表条（转速/档位/手刹/安全带/转向灯/灯光/雨刮/手机 + 点击代劳）
---   CabinView   车内（7位学员立绘 + 可拖动方向盘 + 气囊 + 脚部特写 + 台词气泡）
+--   RoadView    路况（沿 Route 真实几何渲染：直道/弯道/路口/人行横道）
+--   MirrorView  后视镜小窗（暗雷情报，纯展示）
+--   DashStrip   仪表条（转速/档位/手刹/安全带/转向灯/灯光/雨刮/手机，纯展示）
+--   CabinView   车内（7位学员立绘 + 气囊 + 单踏板脚部特写 + 台词气泡）
 --   BrakePedal  大副刹（多指独立 pointerId）
 --   Icon / Portrait / CarPreview / ResultArt / BPBar / SkillBar
 
