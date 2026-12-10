@@ -55,31 +55,43 @@ local function run()
         Stubs.CheckBalanced()
     end
 
-    local plans = {
-        { tier = 1, mode = "sub3", name = "D1 直道" },
-        { tier = 4, mode = "sub3", name = "D4 路口" },
-        { tier = 5, mode = "sub3", name = "D5 S弯" },
-    }
+    -- 覆盖 3 节课 × 3 档难度，确保路口 / 人行横道 / S 弯 / 转弯全都真实渲染过
+    local scenarios = {}
+    for _, tier in ipairs({ 1, 4, 5 }) do
+        for lesson = 1, 3 do
+            scenarios[#scenarios + 1] = { tier = tier, lesson = lesson }
+        end
+    end
     local DT = 1 / 30
-    for _, sc in ipairs(plans) do
-        print("[render] scenario: " .. sc.name)
+    local seenKinds = {}
+    for _, sc in ipairs(scenarios) do
+        local name = string.format("D%d-L%d", sc.tier, sc.lesson)
+        print("[render] scenario: " .. name)
         Game.OpenSchool()
         -- SyncLevel 会把难度压回驾校等级上限，先把口碑拉到对应等级
         Game.school.rep = Config.SCHOOL_LEVELS[sc.tier].repNeed
         require("game/School").SyncLevel(Game.school)
         Game.school.selectedTier = sc.tier
-        Game.tier = sc.tier
-        Game.SelectMode(sc.mode)
+        Game.school.selectedMode = "sub3"
+        Game.SelectMode("sub3")
         Game.EnterIntro()
+        -- 连开 N 节课（lessonEnd 后 Next 会推进）
+        for _ = 1, sc.lesson - 1 do
+            Game.tier = sc.tier
+            assert(Game.StartLesson(), "StartLesson failed")
+            Game.drive.done = true
+            Game.Update(DT)
+        end
         Game.tier = sc.tier
-        assert(Game.StartLesson(), "StartLesson failed for " .. sc.name)
+        assert(Game.StartLesson(), "StartLesson failed for " .. name)
         local d = Game.drive
         assert(d and d.route, "drive should have a route")
         print(string.format("[render]   plan=%s routeLen=%.1f marks=%d",
             table.concat(d.plan, ">"), d.route.length, #d.route.marks))
+        for _, k in ipairs(d.plan) do seenKinds[k] = true end
 
         local frames = 0
-        for i = 1, 30 * 25 do
+        for i = 1, 30 * 30 do
             local e = d.cur
             if e and e.state == "decided" and not d:StudentBraking() then
                 local u = (e.s - d.car.s + Config.CAR_PROBE) - d.car.v ^ 2 / (2 * Config.COACH_DECEL)
@@ -95,10 +107,18 @@ local function run()
         end
 
         -- 边界状态：等灯 / 无当前考点
-        d.waitLight = true; d.env.signal = "red"; renderAll()
-        d.waitLight = false; d.cur = nil; renderAll()
+        if d.cur then
+            d.waitLight = true; d.env.signal = "red"; renderAll()
+            d.waitLight = false; d.cur = nil; renderAll()
+        end
         print(string.format("[render]   ok frames=%d done=%s renders=%d", frames, tostring(d.done), renders))
     end
+
+    -- 关键路段必须都被真实渲染过
+    for _, must in ipairs({ "turn", "crosswalk", "intersection", "turn_s" }) do
+        assert(seenKinds[must], "segment kind never rendered: " .. must)
+    end
+    print("[render] all segment kinds rendered: turn/crosswalk/intersection/turn_s")
 
     -- 直接构造 S 弯路线渲染
     do
