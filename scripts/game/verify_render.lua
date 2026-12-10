@@ -1,16 +1,23 @@
 -- game/verify_render.lua
--- 渲染层验证：用真实 UrhoXRuntime 跑完整驾驶流程并逐帧渲染（含 NavStrip / RoadArt / CabinView）。
--- 目的：确认新增的路线渲染、导航条、单踏板脚部特写在真实 nvg 调用下不报错。
+-- 渲染层严格验证：用 tests/stubs.lua 的严格 NanoVG 桩跑完整驾驶流程并逐帧渲染。
+-- 桩会检查每个 nvg 调用的参数类型、NaN/Inf、save/restore 配对，能抓出真实 headless 抓不到的坐标错误。
 -- 运行：.cli/UrhoXRuntime game/verify_render.lua -tapcode_dir=/workspace -tool_mode
 
+package.path = "?.lua;" .. package.path
+
 local function run()
+    local Stubs = require("game/stubs")
     local UI = require("urhox-libs/UI")
     local Config = require("game/Config")
+    local Art = require("game/Art")
     local Game = require("game/Game")
     local Views = require("game/Views")
     local Screens = require("game/Screens")
-    local Problems = require("game/Problems")
     local Route = require("game/Route")
+
+    Art.STRICT = true
+    local NVG = {}
+    local renders = 0
 
     print("[render] init")
     UI.Init({
@@ -27,22 +34,12 @@ local function run()
     local root = Screens.Build()
     UI.SetRoot(root)
 
-    -- 手动给各控件一个布局（模拟器没有 Yoga 布局）
     local W, H = 390, 844
     local L = {
         road = { 0, 44, W, 524 }, nav = { 0, 44, W, 46 }, mirror = { 288, 96, 94, 62 },
         dash = { 0, 568, W, 34 }, cabin = { 0, 602, W, 164 }, brake = { 216, 774, 166, 62 },
     }
-    local function place(w, t)
-        w.layout = { x = t[1], y = t[2], w = t[3], h = t[4] }
-    end
-
-    local nvgs = {}
-    local renders = 0
-
-    -- 用真实的 NanoVG 上下文（headless 下 shader 会跳过，但路径构建与状态机仍会执行）
-    local vg = nvgCreate(1)
-    assert(vg and vg > 0 or type(vg) == "userdata", "nvgCreate failed")
+    local function place(w, t) w.layout = { x = t[1], y = t[2], w = t[3], h = t[4] } end
 
     local function walk(w, fn)
         fn(w)
@@ -59,17 +56,17 @@ local function run()
             elseif name == "DashStrip" then place(w, L.dash)
             elseif name == "CabinView" then place(w, L.cabin)
             elseif name == "BrakePedal" then place(w, L.brake)
-            elseif w.layout == nil then
+            elseif not w.layout then
                 w.layout = { x = 10, y = 10, w = 100, h = 100 }
             end
             if w.visible ~= false and w.Render then
-                w:Render(vg)
+                w:Render(NVG)
                 renders = renders + 1
             end
         end)
+        Stubs.CheckBalanced()
     end
 
-    -- 跑三种难度的驾驶，每种渲染若干帧
     local plans = {
         { tier = 1, mode = "sub3", name = "D1 直道" },
         { tier = 4, mode = "sub3", name = "D4 路口" },
@@ -88,31 +85,29 @@ local function run()
         print(string.format("[render]   plan=%s routeLen=%.1f marks=%d",
             table.concat(d.plan, ">"), d.route.length, #d.route.marks))
 
-        for i = 1, 30 * 20 do
-            if i % 3 == 0 then
-                local e = d.cur
-                if e and e.state == "decided" and not d:StudentBraking() then
-                    local u = (e.s - d.car.s + Config.CAR_PROBE) - d.car.v ^ 2 / (2 * Config.COACH_DECEL)
-                    if u <= 1.0 then d.coachBrake = true end
-                end
+        local frames = 0
+        for i = 1, 30 * 25 do
+            local e = d.cur
+            if e and e.state == "decided" and not d:StudentBraking() then
+                local u = (e.s - d.car.s + Config.CAR_PROBE) - d.car.v ^ 2 / (2 * Config.COACH_DECEL)
+                if u <= 1.0 then d.coachBrake = true end
             end
+            if not e or e.state ~= "decided" then d.coachBrake = false end
             Game.Update(DT)
             Game.dirty = true
             Screens.Refresh()
-            if i % 6 == 0 then renderAll() end
+            if i % 4 == 0 then renderAll() end
+            frames = frames + 1
             if d.done then break end
         end
-        -- 手动渲染几种边界状态：导航条在无 cur / 转弯中 / 等灯中
-        d.waitLight = true
-        d.env.signal = "red"
-        renderAll()
-        d.waitLight = false
-        d.cur = nil
-        renderAll()
-        print(string.format("[render]   ok, total renders=%d, done=%s", renders, tostring(d.done)))
+
+        -- 边界状态：等灯 / 无当前考点
+        d.waitLight = true; d.env.signal = "red"; renderAll()
+        d.waitLight = false; d.cur = nil; renderAll()
+        print(string.format("[render]   ok frames=%d done=%s renders=%d", frames, tostring(d.done), renders))
     end
 
-    -- 单独验证 S 弯路线渲染（直接构造，不依赖课程）
+    -- 直接构造 S 弯路线渲染
     do
         print("[render] direct S-curve route")
         Game.OpenSchool()
@@ -127,7 +122,7 @@ local function run()
         d.cur = nil
         d.prev = nil
         d:Spawn(Config.FIRST_SPAWN)
-        for _ = 1, 60 * 8 do
+        for _ = 1, 30 * 10 do
             Game.Update(DT)
             Game.dirty = true
             Screens.Refresh()
@@ -137,7 +132,14 @@ local function run()
         print("[render]   S-curve route ok")
     end
 
-    print("[render] ALL RENDER CHECKS PASSED (renders=" .. renders .. ")")
+    -- 驾校主页 / 结算页也要渲染到
+    Game.OpenSchool()
+    Game.dirty = true
+    Screens.Refresh()
+    renderAll()
+    print("[render] school page ok")
+
+    print("[render] ALL RENDER CHECKS PASSED (renders=" .. renders .. ", nvg calls=" .. Stubs.calls .. ")")
 end
 
 function Start()
