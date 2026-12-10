@@ -1120,8 +1120,18 @@ local function refreshSchoolHome()
     Screens.RefreshSettings()
 end
 
+local function syncNavVisible()
+    if not refs.nav then return end
+    local isSub2 = (Game.mode == "sub2")
+    refs.nav:SetVisible(not isSub2 and Game.state == "drive")
+    if refs.mirror then
+        refs.mirror:SetStyle({ top = isSub2 and 8 or 54 })
+    end
+end
+
 function Screens.OnState()
     local s = Game.state
+    syncNavVisible()
     if s == "school" then
         refs.schoolPage:Show(); refs.drivePage:Hide(); refreshSchoolHome()
     else
@@ -1155,6 +1165,7 @@ end
 function Screens.Refresh()
     if not Game.dirty then return end
     Game.dirty = false
+    syncNavVisible()
     if Game.state == "school" then refreshSchoolHome() end
 
     local bp = math.floor(Game.bp + 0.5)

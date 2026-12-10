@@ -136,6 +136,8 @@ function NavStrip:Render(nvg)
     if l.w <= 0 or l.h <= 0 then return end
     local d = Game.drive
     if not d or not d.route then return end
+    -- 科目二是正俯视场地，路线导航没有意义
+    if d.subject2 and d.subject2.active then return end
     local rt = d.route
     local s = d.car.s
     local x, y, w, h = l.x, l.y, l.w, l.h
