@@ -6,7 +6,7 @@ local function run()
     local Config = require("game/Config")
     local Problems = require("game/Problems")
     local Student = require("game/Student")
-    local Drive = require("game/Director")
+    local Drive = require("game/Drive")
 
     print("=== 1. Route 几何 ===")
     local rt = Route.Compile({ "start", "line", "crosswalk", "turn_right", "park" }, {})
