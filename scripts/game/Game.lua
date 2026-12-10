@@ -18,8 +18,8 @@ local Game = {}
 local LESSON_PLANS = {
     sub3 = {
         { "start", "line", "goose", "park" },
-        { "start", "line", "crosswalk", "line", "park" },
-        { "start", "line", "turn_right", "crosswalk", "park" },
+        { "start", "turn", "line", "crosswalk", "park" },
+        { "start", "turn", "intersection", "turn_s", "park" },
     },
     sub2 = {
         { "reverse_bay", "parallel", "slope", "scurve" },
@@ -29,18 +29,24 @@ local LESSON_PLANS = {
 }
 
 local EXAM_PLANS = {
-    sub3 = { "start", "line", "crosswalk", "turn_right", "park" },
+    sub3 = { "start", "turn", "crosswalk", "intersection", "park" },
     sub2 = { "reverse_bay", "parallel", "slope", "scurve" },
 }
 
--- 难度决定路线复杂度：D1 全直道，D2 加人行横道，D3 加转弯，D4 加路口红绿灯，D5 加连续转弯
+-- 难度决定路线复杂度：D1 全直道 · D2 加转弯 · D3 加人行横道 · D4 加路口红绿灯 · D5 加 S 弯
 local ROUTE_TIERS = {
-    [1] = { turns = false, crossings = false, lights = false },
-    [2] = { turns = false, crossings = true,  lights = false },
-    [3] = { turns = true,  crossings = true,  lights = false },
-    [4] = { turns = true,  crossings = true,  lights = true },
-    [5] = { turns = true,  crossings = true,  lights = true },
-    [6] = { turns = true,  crossings = true,  lights = true },
+    [1] = { turns = false, crossings = false, lights = false, scurve = false },
+    [2] = { turns = true,  crossings = false, lights = false, scurve = false },
+    [3] = { turns = true,  crossings = true,  lights = false, scurve = false },
+    [4] = { turns = true,  crossings = true,  lights = true,  scurve = false },
+    [5] = { turns = true,  crossings = true,  lights = true,  scurve = true },
+    [6] = { turns = true,  crossings = true,  lights = true,  scurve = true },
+}
+
+-- 低难度下把尚未解锁的路段替换成直道上可完成的等价考点，保证每节课的考点数量不变
+local TIER_FALLBACK = {
+    turn = "line", turn_left = "line", turn_right = "line", turn_s = "line",
+    crosswalk = "bus_stop", intersection = "goose",
 }
 
 --- 按难度过滤考点：路线复杂度随驾校等级逐步解锁
@@ -48,18 +54,18 @@ local function filterPlanByTier(plan, tier)
     local cfg = ROUTE_TIERS[tier] or ROUTE_TIERS[1]
     local out = {}
     for _, kind in ipairs(plan) do
-        local isTurn = (kind == "turn" or kind == "turn_left" or kind == "turn_right")
-        local isCross = (kind == "crosswalk")
-        local isLight = (kind == "intersection")
-        local keep = true
-        if isTurn and not cfg.turns then keep = false end
-        if isCross and not cfg.crossings then keep = false end
-        if isLight and not cfg.lights then keep = false end
-        if keep then out[#out + 1] = kind end
+        local locked = false
+        if (kind == "turn" or kind == "turn_left" or kind == "turn_right") and not cfg.turns then locked = true end
+        if kind == "crosswalk" and not cfg.crossings then locked = true end
+        if kind == "intersection" and not cfg.lights then locked = true end
+        if kind == "turn_s" and not cfg.scurve then locked = true end
+        out[#out + 1] = locked and (TIER_FALLBACK[kind] or "line") or kind
     end
     if #out == 0 then out[1] = plan[1] end
     return out
 end
+
+Game.RoutePlan = filterPlanByTier
 
 function Game.Init(opts)
     opts = opts or {}

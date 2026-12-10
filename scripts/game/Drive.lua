@@ -34,6 +34,7 @@ local PHASE_MAP = {
     turn         = "turn",
     turn_left    = "turn",
     turn_right   = "turn",
+    turn_s       = "turn",
     park         = "park",
     shift        = "shift",
 }
@@ -454,7 +455,8 @@ function Drive:Spawn(ahead)
     local mark = self.route and self.route.marks[self.nextIdx]
     if mark then e.turnDir = mark.dir end
     if kind == "intersection" then
-        self.env.signal = "red"
+        -- 一部分路口一开始就是红灯（必须停），其余接近时才变灯
+        self.env.signal = (random() < Config.LIGHT_RED_SHARE) and "red" or "green"
         self.env.crosswalk = true
     elseif kind == "crosswalk" then
         self.env.signal = "green"
@@ -517,6 +519,7 @@ local KIND_NOTICE_LINES = {
     turn       = "前面路口，慢点…",
     turn_left  = "前面要左转…",
     turn_right = "前面要右转…",
+    turn_s     = "前面是 S 弯…",
     crosswalk  = "前面人行道…",
     park       = "靠边停车咯…",
     shift      = "注意换挡…",
@@ -564,6 +567,15 @@ local function updateSignal(self, e, rem)
         e.pedStarted = true
         self:Floater("行人过街!", 0, e.s, 3.0, Config.PAL.perfect, 18, 1.0)
         Audio.Play("horn", 0.3)
+    elseif e.kind == "intersection" then
+        -- 绿灯接近 → 黄灯（要判断过还是不过）→ 红灯（必须停）
+        if self.env.signal == "green" and rem <= Config.LIGHT_YELLOW_DIST then
+            self.env.signal = "yellow"
+            self:Floater("黄灯!", 1.0, e.s, 2.6, Config.PAL.warn, 20, 1.0)
+        elseif self.env.signal == "yellow" and rem <= Config.LIGHT_RED_DIST then
+            self.env.signal = "red"
+            self:Floater("红灯!", 1.0, e.s, 2.4, Config.PAL.bad, 22, 1.0)
+        end
     end
 end
 
@@ -645,7 +657,21 @@ local function resolve(self, e, key)
     e.result = key
     self.stats[key] = (self.stats[key] or 0) + 1
     local info = Config.OUTCOMES[key]
-    if key == "crash" then
+    if key == "violation" then
+        -- 红灯 / 斑马线有行人时冲过停止线
+        self.shake = 0.4
+        self.flash, self.flashColor = 0.3, Config.PAL.bad
+        st:SetFace("panic", 1.4)
+        st:Say((e.kind == "crosswalk") and "哎呀有人！" or "红灯没看见！", 1.6)
+        Audio.Play("horn", 0.7)
+        self:Banner("违规通过！", "bad", (e.kind == "crosswalk") and "斑马线不让行人" or "闯红灯", 1.5)
+        if self.exam then
+            self.examScore = max(0, self.examScore - (e.deductStop or 100))
+        end
+        self.director:RecordTimeline(self.time, { id = e.kind == "crosswalk" and "F08" or "F01",
+            name = e.kind == "crosswalk" and "斑马线不让行人" or "没看灯闯红灯",
+            deduct = 100, fatal = true, line = st.bubble or "" }, "miss", "路口违规")
+    elseif key == "crash" then
         self.crashed = true
         self.examScore = 0
         self.car.v = 0
@@ -978,9 +1004,11 @@ function Drive:Update(dt)
 
     -- 考点：提前觉察/突发险情 → 做决定 → 执行
     local rem = self:Remaining()
+    local isStopKind = e and STOP_KINDS[e.kind] or false
     if e and e.state == "approach" and car.v > 0.5 then
         notice(self, e, rem)
-        if rem <= Config.DECIDE_DIST then
+        -- 路口 / 人行横道不走「撞车判定」，由 STOP_WAIT 逻辑单独处理
+        if rem <= Config.DECIDE_DIST and not isStopKind then
             decide(self, e)
         end
     end
@@ -1080,37 +1108,79 @@ function Drive:Update(dt)
     if e and (e.state == "decided" or e.state == "approach") then
         -- gapReal = 玩家眼中「车头顶端」到障碍物的真实距离（见 Config.CAR_PROBE）
         local gapReal = e.s - car.s + Config.CAR_PROBE
+
+        -- 路口 / 人行横道：独立流程（等灯 / 让行人）
+        if STOP_KINDS[e.kind] and not e.resolvedStop then
+            local mustStop = (e.kind == "intersection" and self.env.signal ~= "green")
+                or (e.kind == "crosswalk" and (e.pedStarted or true))
+            if gapReal <= 0 then
+                -- 冲过停止线：红灯 / 有行人 = 违规
+                if mustStop then
+                    e.resolvedStop = true
+                    self.waitLight = false
+                    self.mode = "cruise"
+                    self.holdT = 0
+                    resolve(self, e, "violation")
+                else
+                    e.resolvedStop = true
+                    self:PassEvent(e)
+                end
+            elseif mustStop and gapReal < Config.STOP_APPROACH and car.v > 0.05 then
+                -- 接近停止线：自动缓刹（学员看到红灯/行人会自己减速）
+                if self.mode ~= "hold" and not self.coachBrake then
+                    self.mode = "soft"
+                    st:SetFoot(Student.ON_BRAKE, 0.55, false, "brake")
+                    if not e.brakeAnnounced then
+                        e.brakeAnnounced = true
+                        st:Say((e.kind == "crosswalk") and "有人过马路，慢点…" or "红灯，减速…", 1.6)
+                        st:SetFace("focus", 1.6)
+                    end
+                end
+            end
+            if car.v <= 0 and gapReal > 0 and gapReal < Config.STOP_APPROACH and mustStop then
+                -- 停稳在停止线前 → 等待 → 变绿放行
+                if not self.waitLight then
+                    self.waitLight = true
+                    self.waitT = (e.kind == "crosswalk") and Config.CROSSWALK_WAIT or Config.LIGHT_WAIT
+                    self.mode = "hold"
+                    self.holdT = 99
+                    st:SetFoot(Student.ON_BRAKE, 0.4, false, "brake")
+                    st:Say((e.kind == "crosswalk") and "让她先过…" or "红灯，等等~", 1.6)
+                    self:Banner((e.kind == "crosswalk") and "礼让行人" or "红灯停", "good", "停稳等待", 1.2)
+                    Audio.Play("ding", 0.45)
+                end
+                self.waitT = self.waitT - dt
+                if self.waitT <= 0 then
+                    e.resolvedStop = true
+                    self.env.signal = "green"
+                    self.waitLight = false
+                    self.mode = "cruise"
+                    self.holdT = 0
+                    st:SetFoot(Student.OFF_BRAKE, 0.25, false, "cruise")
+                    self:Banner("绿灯，走", "good", nil, 0.9)
+                    self:PassEvent(e)
+                end
+            end
+            if e.resolvedStop then
+                self:UpdateObjects(dt)
+                self:UpdateFx(dt)
+                st:Update(dt, false, self.bonuses.tensionDecayBonus)
+                return
+            end
+            -- 未到判定条件：跳过下面的撞车判定
+            self:UpdateObjects(dt)
+            self:UpdateFx(dt)
+            local idleS = not (e.state == "decided" or e.noticed)
+            st:Update(dt, idleS, self.bonuses.tensionDecayBonus)
+            return
+        end
+
         if gapReal <= 0 and e.soft then
             -- 操作型考点（起步/换挡/靠边停车）：不产生实体碰撞，开过即通过
             self:PassEvent(e)
         elseif gapReal <= 0 and (car.v > 0.2 or e.state == "decided") then
             e.gap = 0
             resolve(self, e, "crash")
-        elseif car.v <= 0 and STOP_KINDS[e.kind] and gapReal > 0 and gapReal < 30 then
-            -- 路口 / 人行横道：停稳在停止线前 → 等红灯 / 让行人 → 变绿放行
-            if not self.waitLight then
-                self.waitLight = true
-                self.waitT = (e.kind == "crosswalk") and Config.CROSSWALK_WAIT or Config.LIGHT_WAIT
-                self.waitKey = e.coachSaved and "save" or (e.coachGrab and "grab" or (e.yellOk and "yell" or "self"))
-                self.mode = "hold"
-                self.holdT = 99
-                st:SetFoot(Student.ON_BRAKE, 0.4, false, "brake")
-                st:Say((e.kind == "crosswalk") and "有人过马路…" or "红灯，等等~", 1.6)
-                self:Banner((e.kind == "crosswalk") and "礼让行人" or "红灯停", "good", "停稳等待", 1.2)
-                if self.waitKey ~= "self" then
-                    self.stats[self.waitKey] = (self.stats[self.waitKey] or 0) + 1
-                    self.director:NoteSave(self.time)
-                end
-            end
-            self.waitT = self.waitT - dt
-            if self.waitT <= 0 then
-                self.env.signal = "green"
-                self.waitLight = false
-                self.mode = "cruise"
-                self.holdT = 0
-                st:SetFoot(Student.OFF_BRAKE, 0.25, false, "cruise")
-                self:PassEvent(e)
-            end
         elseif car.v <= 0 and e.state == "decided" then
             e.gap = gapReal
             local key

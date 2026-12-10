@@ -110,9 +110,11 @@ Config.SLOWMO_SCALE = 0.3
 Config.LIGHT_WAIT = 1.8
 Config.CROSSWALK_WAIT = 1.5
 Config.PED_SPEED = 2.2
-Config.LIGHT_YELLOW_DIST = 30
-Config.LIGHT_RED_DIST = 18
+Config.LIGHT_YELLOW_DIST = 30        -- 绿灯接近到这个距离变黄（过还是不过）
+Config.LIGHT_RED_DIST = 18            -- 黄灯接近到这个距离变红
 Config.PED_TRIGGER_DIST = 26
+Config.LIGHT_RED_SHARE = 0.5          -- 路口一开始就是红灯的比例（其余为绿灯，接近时才变）
+Config.STOP_APPROACH = 14             -- 距停止线多少米内开始减速 / 判定停稳
 
 ---------------------------------------------------------------------------
 -- 7 名学员（GDD §14.10 性格矩阵）
@@ -401,6 +403,7 @@ Config.OUTCOMES = {
     perfect = { skill = 3,  tension = 10,  bp = -6, banner = "完美救场！",   color = "perfect" },
     save    = { skill = 2,  tension = 6,   bp = -2, banner = "救下了",       color = "text" },
     early   = { skill = 1,  tension = 2,   bp = 0,  banner = "救早了",       color = "grey" },
+    violation = { skill = 0, tension = 18,  bp = 18, banner = "违规通过！",   color = "bad" },
     grab    = { skill = 0,  tension = 4,   bp = 4,  banner = "抢刹了…",     color = "warn", dep = 1 },
     crash   = { skill = 0,  tension = 25,  bp = 30, banner = "撞了！",       color = "bad" },
 }

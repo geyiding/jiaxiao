@@ -256,14 +256,47 @@ local function drawEventGround(nvg, e)
             local o = stripe * 0.9
             roadStrip(nvg, zl + 2.0, zl + 3.4, 1, o - 0.28, o + 0.28, col(PAL.lineWhite, 0.8))
         end
-        -- 横向交叉路面
-        local cw = (kind == "intersection") and 12 or 9
-        roadStrip(nvg, zl + 1.2, zl + 1.2 + cw, 2, -16, 16, col(PAL.asphaltDk, 0.95))
-        roadStrip(nvg, zl + 1.2, zl + 1.2 + cw, 2, -16, 16, col({ 124, 128, 138, 255 }))
-        -- 重画本方向路面，压在交叉路面上
-        roadStrip(nvg, zl + 1.2, zl + 1.2 + cw, 2, -W, W, col(PAL.asphalt))
-        for side = -1, 1, 2 do
-            roadStrip(nvg, zl + 1.2, zl + 1.2 + cw, 2, side * (W - 0.2), side * (W - 0.05), col(PAL.lineYellow, 0.55))
+        if kind == "intersection" then
+            -- 横向交叉路面（真实横马路，宽度取自路线分段）
+            local seg = route:SegmentAt(e.s)
+            local cw = (seg and seg.width) or 16.5
+            local z0 = zl + 4.4
+            roadStrip(nvg, z0, z0 + cw, 2, -22, 22, col({ 118, 122, 132, 255 }))
+            -- 重画本方向路面，压在交叉路面上
+            roadStrip(nvg, z0, z0 + cw, 2, -W, W, col(PAL.asphalt))
+            -- 横向道路的中心虚线
+            for k = -20, 20, 4 do
+                roadStrip(nvg, z0 + cw * 0.5 - 0.9, z0 + cw * 0.5 + 0.9, 1, k - 1.2, k + 1.2, col(PAL.lineYellow, 0.75))
+            end
+            -- 横向道路两侧边线
+            for side = -1, 1, 2 do
+                local zz = side > 0 and (z0 + cw - 0.25) or z0
+                roadStrip(nvg, zz, zz + 0.25, 1, -22, 22, col(PAL.lineWhite, 0.55))
+            end
+        end
+    end
+
+    if kind == "turn_s" then
+        -- S 弯：连续左右引导箭头
+        for i = 0, 3 do
+            local s0 = zl - 10 + i * 3.2
+            local wx, wz, wh = route:Sample(s0)
+            local ax, ay = PW(wx, wz, 0)
+            local sc = Sc(0, depthAt(wx, wz))
+            nvgSave(nvg)
+            nvgTranslate(nvg, ax, ay)
+            nvgRotate(nvg, (i % 2 == 0) and -0.8 or 0.8)
+            nvgBeginPath(nvg)
+            nvgMoveTo(nvg, 0, -sc * 0.9)
+            nvgLineTo(nvg, sc * 0.5, -sc * 0.1)
+            nvgLineTo(nvg, sc * 0.22, -sc * 0.1)
+            nvgLineTo(nvg, sc * 0.22, sc * 0.9)
+            nvgLineTo(nvg, -sc * 0.22, sc * 0.9)
+            nvgLineTo(nvg, -sc * 0.22, -sc * 0.1)
+            nvgLineTo(nvg, -sc * 0.5, -sc * 0.1)
+            nvgClosePath(nvg)
+            nvgFillColor(nvg, col(PAL.lineWhite, 0.7)); nvgFill(nvg)
+            nvgRestore(nvg)
         end
     end
 
@@ -386,7 +419,7 @@ local function drawEventObjects(nvg, e, d, t, front)
                 nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, max(1, fs * 0.08)); nvgStroke(nvg)
             end
         end
-    elseif kind == "turn" or kind == "turn_left" or kind == "turn_right" then
+    elseif kind == "turn_s" or kind == "turn" or kind == "turn_left" or kind == "turn_right" then
         local dir = e.turnDir or 1
         if depth >= 4.5 then
             local sx, sy = at(dir * (W + 1.0), -0.8)

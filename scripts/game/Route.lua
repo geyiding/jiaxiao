@@ -57,11 +57,12 @@ local GEO = {
     park_exit    = { geo = "straight", pre = 22, post = 14 },
     shift        = { geo = "straight", pre = 24, post = 16 },
     night_road   = { geo = "straight", pre = 30, post = 18 },
-    crosswalk    = { geo = "crossing", pre = 30, post = 18, width = 7 },
-    intersection = { geo = "crossing", pre = 30, post = 18, width = 11 },
+    crosswalk    = { geo = "crossing", pre = 30, post = 18, width = 4.5 },
+    intersection = { geo = "crossing", pre = 30, post = 18, width = 16.5 },
     turn         = { geo = "arc", pre = 24, post = 18, radius = 13, angle = 90 },
     turn_left    = { geo = "arc", pre = 24, post = 18, radius = 13, angle = 90, dir = -1 },
     turn_right   = { geo = "arc", pre = 24, post = 18, radius = 13, angle = 90, dir = 1 },
+    turn_s       = { geo = "scurve", pre = 24, post = 18, radius = 14, angle = 60 },
 }
 
 local function geoOf(kind)
@@ -119,6 +120,15 @@ function Route.Compile(plan, opts)
             seg.curv = ang / len
             emit(len, h + ang)
             autoDir = -autoDir
+        elseif def.geo == "scurve" then
+            -- S 弯：先向 dir 转 angle，再反向转回 2×angle，再转回 angle（净朝向不变）
+            local ang = rad(def.angle or 60) * dir
+            local len = abs(ang) * def.radius
+            seg.angle = ang
+            seg.radius = def.radius
+            emit(len, h + ang)
+            emit(len * 2, h - ang)
+            emit(len, h + ang)
         elseif def.geo == "crossing" then
             seg.width = def.width
             emit(def.width, h)
@@ -192,6 +202,15 @@ end
 function Route:Offset(s, off)
     local p = self:At(s)
     return p.x + cos(p.h) * off, p.z - sin(p.h) * off, p.h
+end
+
+--- 里程处的曲率（1/米，右转为正），直道为 0
+---@param s number
+---@return number
+function Route:CurvatureAt(s)
+    local seg = self:SegmentAt(s)
+    if seg and seg.geo == "arc" and seg.s1 and s <= seg.s1 then return seg.curv or 0 end
+    return 0
 end
 
 --- 前方 nextS 里程处的相对转向（弧度），用于导航条与弯道预警

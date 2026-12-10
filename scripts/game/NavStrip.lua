@@ -35,6 +35,7 @@ local EVENT_INFO = {
     parallel     = { label = "侧方",   icon = "P" },
     slope        = { label = "坡道",   icon = "slow" },
     scurve       = { label = "S弯",    icon = "turnR" },
+    turn_s       = { label = "S弯",    icon = "turnR" },
 }
 
 local AHEAD = 80
@@ -230,6 +231,10 @@ function NavStrip:Render(nvg)
         if seg.geo == "arc" then
             segLabel = seg.dir > 0 and "右转弯" or "左转弯"
             segHint = "提前减速"
+            hintCol = PAL.warn
+        elseif seg.geo == "scurve" then
+            segLabel = "S 弯"
+            segHint = "控速打方向"
             hintCol = PAL.warn
         elseif seg.geo == "crossing" then
             segLabel = seg.kind == "crosswalk" and "人行横道" or "交叉路口"
