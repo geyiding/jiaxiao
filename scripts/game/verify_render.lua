@@ -64,9 +64,14 @@ local function run()
     for _, sc in ipairs(plans) do
         print("[render] scenario: " .. sc.name)
         Game.OpenSchool()
+        -- SyncLevel 会把难度压回驾校等级上限，先把口碑拉到对应等级
+        Game.school.rep = Config.SCHOOL_LEVELS[sc.tier].repNeed
+        require("game/School").SyncLevel(Game.school)
         Game.school.selectedTier = sc.tier
+        Game.tier = sc.tier
         Game.SelectMode(sc.mode)
         Game.EnterIntro()
+        Game.tier = sc.tier
         assert(Game.StartLesson(), "StartLesson failed for " .. sc.name)
         local d = Game.drive
         assert(d and d.route, "drive should have a route")
@@ -99,9 +104,13 @@ local function run()
     do
         print("[render] direct S-curve route")
         Game.OpenSchool()
+        Game.school.rep = Config.SCHOOL_LEVELS[5].repNeed
+        require("game/School").SyncLevel(Game.school)
         Game.school.selectedTier = 5
+        Game.tier = 5
         Game.SelectMode("sub3")
         Game.EnterIntro()
+        Game.tier = 5
         Game.StartLesson()
         local d = Game.drive
         d.route = Route.Compile({ "start", "turn_s", "intersection", "turn_s", "park" }, {})
