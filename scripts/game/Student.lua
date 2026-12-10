@@ -7,7 +7,8 @@ local Problems = require("game/Problems")
 local Student = {}
 Student.__index = Student
 
-Student.CLUTCH, Student.BRAKE, Student.GAS = 0, 1, 2
+-- 自动挡：只有刹车踏板。0 = 脚在刹车上（正确），1 = 脚离开刹车（危险信号）
+Student.ON_BRAKE, Student.OFF_BRAKE = 0, 1
 
 local function clamp(v, a, b)
     if v < a then return a elseif v > b then return b end
@@ -50,7 +51,7 @@ function Student.New(key, savedMastery, tier)
     o.face = "hum"
     o.faceT = 0
     o.faceHold = 0
-    o.footX, o.footTX = Student.GAS, Student.GAS
+    o.footX, o.footTX = Student.OFF_BRAKE, Student.OFF_BRAKE
     o.press, o.tPress = 0.3, 0.3
     o.wobble = false
     o.footState = "cruise"

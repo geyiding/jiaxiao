@@ -981,10 +981,11 @@ local function BuildDrivePage()
     }
 
     refs.road = Views.RoadView { width = "100%", height = "100%" }
-    refs.mirror = Views.MirrorView { position = "absolute", top = 8, right = 8, width = 94, height = 62, zIndex = 10 }
+    refs.mirror = Views.MirrorView { position = "absolute", top = 54, right = 8, width = 94, height = 62, zIndex = 10 }
+    refs.nav = Views.NavStrip { position = "absolute", top = 0, left = 0, width = "100%", height = 46, zIndex = 12 }
     local roadWrap = UI.Panel {
         width = "100%", flexGrow = 1, flexBasis = 0,
-        children = { refs.road, refs.mirror },
+        children = { refs.road, refs.mirror, refs.nav },
     }
 
     refs.dashStrip = Views.DashStrip { width = "100%", height = 34, flexShrink = 0 }
@@ -1026,14 +1027,13 @@ local function BuildDrivePage()
 
     refs.yellBtn = ActionButton("yell", "喊话", "btn_yell", function() Game.ToggleYellWheel() end)
     refs.calmBtn = ActionButton("calm", "安抚", "btn_calm", function() Game.Calm() end)
-    refs.hbBtn   = ActionButton("handbrake", "手刹", "btn_yell", function() Game.PullHandbrake() end)
-    refs.brake   = Views.BrakePedal { flexGrow = 1.85, flexBasis = 0, height = 62 }
+    refs.brake   = Views.BrakePedal { flexGrow = 2.6, flexBasis = 0, height = 62 }
 
     local bottom = UI.Row {
         width = "100%", height = 78, flexShrink = 0, gap = 6, alignItems = "center",
         paddingHorizontal = 8, paddingTop = 6, paddingBottom = 10,
         backgroundColor = PAL.panelDark,
-        children = { refs.yellBtn, refs.calmBtn, refs.hbBtn, refs.brake },
+        children = { refs.yellBtn, refs.calmBtn, refs.brake },
     }
 
     refs.drivePage = UI.Column {

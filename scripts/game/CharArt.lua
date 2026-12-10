@@ -258,9 +258,10 @@ end
 ---------------------------------------------------------------------------
 -- 脚部特写
 ---------------------------------------------------------------------------
-local PEDAL_NAMES = { [0] = "离合", [1] = "刹车", [2] = "油门" }
-local PEDAL_SPRITES = { [0] = "image/foot/pedal_clutch.png", [1] = "image/foot/pedal_brake.png", [2] = "image/foot/pedal_gas.png" }
-
+---------------------------------------------------------------------------
+-- 脚部特写：自动挡教练车，只有「刹车」一个踏板（教练靠副刹，学员靠这一脚）
+-- footX 语义：0 = 脚在刹车上方（正确），1 = 脚离开刹车（去摸别的地方 / 悬空）
+---------------------------------------------------------------------------
 function CharArt.FootCam(nvg, x, y, w, h, st, t, hint)
     if not AssetLoader.DrawSprite(nvg, "image/foot/footwell_bg.png", x, y, w, h, { fit = "cover", radius = 12 }) then
         nvgBeginPath(nvg); nvgRoundedRect(nvg, x, y, w, h, 12)
@@ -268,40 +269,52 @@ function CharArt.FootCam(nvg, x, y, w, h, st, t, hint)
         nvgFill(nvg)
     end
 
-    local footPx = x + w * (0.2 + 0.3 * st.footX)
-    for i = 0, 2 do
-        local px = x + w * (0.2 + 0.3 * i)
-        local pw = (i == 2) and w * 0.15 or w * 0.22
-        local ph = (i == 2) and h * 0.42 or h * 0.28
-        local py = (i == 2) and y + h * 0.20 or y + h * 0.26
-        local near = 1 - min(1, abs(st.footX - i) * 2.2)
-        local pressed = near * st.press
-        local sq = 1 - pressed * 0.1
-        if i == 2 and pressed > 0.5 then
-            nvgBeginPath(nvg); nvgRoundedRect(nvg, px - pw / 2 - 5, py - 5, pw + 10, ph + 10, 8)
-            nvgFillColor(nvg, col(PAL.bad, 0.35 + 0.35 * sin(t * 20))); nvgFill(nvg)
-        elseif i == 1 and pressed > 0.4 then
-            nvgBeginPath(nvg); nvgRoundedRect(nvg, px - pw / 2 - 4, py - 4, pw + 8, ph + 8, 8)
-            nvgFillColor(nvg, col(PAL.good, 0.45)); nvgFill(nvg)
-        end
-        if not AssetLoader.DrawSprite(nvg, PEDAL_SPRITES[i], px - pw / 2 * sq, py + ph * (1 - sq) / 2, pw * sq, ph * sq) then
-            nvgBeginPath(nvg); nvgRoundedRect(nvg, px - pw / 2 * sq, py + ph * (1 - sq) / 2, pw * sq, ph * sq, 5)
-            nvgFillColor(nvg, col({ 150, 154, 164, 255 }, 1, 1 - pressed * 0.3)); nvgFill(nvg)
-            inkStroke(nvg, 1.5)
-        end
-        Art.TextPlain(nvg, px, y + h * 0.1, PEDAL_NAMES[i], 12, i == 2 and { 255, 170, 160, 255 } or PAL.textDim, 1)
-    end
+    -- 刹车踏板居中偏左，脚在它上方或向右挪开
+    local pedalCx = x + w * 0.42
+    local pw, ph = w * 0.30, h * 0.34
+    local px, py = pedalCx - pw * 0.5, y + h * 0.30
+    local offBrake = st.footX or 0
+    local pressed = (1 - min(1, offBrake)) * (st.press or 0)
+    local sq = 1 - pressed * 0.14
 
-    local lift = 1 - st.press
+    if pressed > 0.4 then
+        nvgBeginPath(nvg); nvgRoundedRect(nvg, px - 8, py - 8, pw + 16, ph + 16, 10)
+        nvgFillColor(nvg, col(PAL.good, 0.30 + 0.25 * sin(t * 14))); nvgFill(nvg)
+    end
+    if not AssetLoader.DrawSprite(nvg, "image/foot/pedal_brake.png", px + pw * (1 - sq) * 0.5, py + ph * (1 - sq), pw * sq, ph * sq) then
+        nvgBeginPath(nvg); nvgRoundedRect(nvg, px + pw * (1 - sq) * 0.5, py + ph * (1 - sq), pw * sq, ph * sq, 6)
+        nvgFillColor(nvg, col({ 150, 154, 164, 255 }, 1, 1 - pressed * 0.3)); nvgFill(nvg)
+        inkStroke(nvg, 1.6)
+    end
+    Art.TextPlain(nvg, pedalCx, y + h * 0.16, "刹车", 12, pressed > 0.4 and PAL.good or PAL.textDim, 1)
+
+    -- 脚：在刹车上时压下，离开时向右挪
+    local footPx = pedalCx + offBrake * w * 0.34
+    local lift = (1 - (st.press or 0)) * (1 - min(1, offBrake) * 0.5)
     local sc = 1 + lift * 0.1
     local fw, fh = w * 0.34 * sc, h * 0.64 * sc
-    local fy = y + h * 0.38 - lift * h * 0.04
-    local footSpr = (st.press > 0.45) and "image/foot/foot_press.png" or "image/foot/foot_hover.png"
+    local fy = y + h * 0.40 - lift * h * 0.04
+    local footSpr = (pressed > 0.45) and "image/foot/foot_press.png" or "image/foot/foot_hover.png"
     if not AssetLoader.DrawSprite(nvg, footSpr, footPx - fw * 0.5, fy, fw, fh) then
-        local sl, sw = h * 0.42 * sc, w * 0.15 * sc
-        local sy = y + h * 0.44 - lift * h * 0.04
-        nvgBeginPath(nvg); nvgEllipse(nvg, footPx, sy, sw * 0.5, sl * 0.45)
+        local sl, sw2 = h * 0.42 * sc, w * 0.15 * sc
+        local sy = y + h * 0.46 - lift * h * 0.04
+        nvgBeginPath(nvg); nvgEllipse(nvg, footPx, sy, sw2 * 0.5, sl * 0.45)
         nvgFillColor(nvg, col({ 236, 64, 96, 255 })); nvgFill(nvg); inkStroke(nvg, 1.2)
+    end
+
+    -- 离开刹车的方向提示（这是最关键的预警信号）
+    if offBrake > 0.45 then
+        local a = 0.45 + 0.45 * sin(t * 12)
+        nvgBeginPath(nvg)
+        nvgMoveTo(nvg, footPx + fw * 0.42, fy + fh * 0.5)
+        nvgLineTo(nvg, footPx + fw * 0.42 + 16, fy + fh * 0.5)
+        nvgStrokeColor(nvg, col(PAL.bad, a)); nvgStrokeWidth(nvg, 3); nvgStroke(nvg)
+        nvgBeginPath(nvg)
+        nvgMoveTo(nvg, footPx + fw * 0.42 + 22, fy + fh * 0.5)
+            ; nvgLineTo(nvg, footPx + fw * 0.42 + 14, fy + fh * 0.5 - 7)
+            ; nvgLineTo(nvg, footPx + fw * 0.42 + 14, fy + fh * 0.5 + 7)
+        nvgClosePath(nvg)
+        nvgFillColor(nvg, col(PAL.bad, a)); nvgFill(nvg)
     end
 
     if hint > 0 then
@@ -312,7 +325,7 @@ function CharArt.FootCam(nvg, x, y, w, h, st, t, hint)
     elseif st.footState == "search" or st.footState == "hesitate" or st.footState == "freeze" or st.footState == "gas" then
         local label, bgCol, txtCol, alpha
         if st.footState == "search" then
-            label = "左右找刹车!"
+            label = "脚在找刹车!"
             bgCol, txtCol = PAL.bad, PAL.text
             alpha = 0.72 + 0.28 * sin(t * 16)
         elseif st.footState == "hesitate" then
@@ -324,20 +337,23 @@ function CharArt.FootCam(nvg, x, y, w, h, st, t, hint)
             bgCol, txtCol = PAL.skyTop, PAL.ink
             alpha = 0.92
         else
-            label = "踩油门了!"
+            label = "脚离开刹车了!"
             bgCol, txtCol = PAL.bad, PAL.text
             alpha = 0.82 + 0.18 * sin(t * 18)
         end
-        local pw, ph = min(w - 14, Art.TextWidth(label, 11) + 18), 19
-        local px, py = x + (w - pw) * 0.5, y + h - ph - 5
-        nvgBeginPath(nvg); nvgRoundedRect(nvg, px, py, pw, ph, ph * 0.5)
+        local lw, lh = min(w - 14, Art.TextWidth(label, 11) + 18), 19
+        local lx, ly = x + (w - lw) * 0.5, y + h - lh - 5
+        nvgBeginPath(nvg); nvgRoundedRect(nvg, lx, ly, lw, lh, lh * 0.5)
         nvgFillColor(nvg, col(bgCol, alpha)); nvgFill(nvg)
         nvgStrokeColor(nvg, col(PAL.ink, 0.85)); nvgStrokeWidth(nvg, 1.2); nvgStroke(nvg)
-        Art.TextPlain(nvg, x + w * 0.5, py + ph * 0.5, label, 11, txtCol, 1)
+        Art.TextPlain(nvg, x + w * 0.5, ly + lh * 0.5, label, 11, txtCol, 1)
     end
     nvgBeginPath(nvg); nvgRoundedRect(nvg, x, y, w, h, 12)
     nvgStrokeColor(nvg, col(PAL.ink)); nvgStrokeWidth(nvg, 2); nvgStroke(nvg)
 end
+
+
+
 
 ---------------------------------------------------------------------------
 -- 场地道具（PNG 优先 + 程序化兜底）
@@ -416,6 +432,31 @@ function CharArt.Bus(nvg, x, y, s, a)
     end
     nvgBeginPath(nvg); nvgRoundedRect(nvg, x - sz * 0.45, y - sz * 0.85, sz * 0.9, sz * 0.85, 8)
     nvgFillColor(nvg, col({ 64, 148, 224, 255 }, a)); nvgFill(nvg); inkStroke(nvg, 2, a)
+end
+
+---------------------------------------------------------------------------
+-- 行人（斑马线上横穿的路人）
+---------------------------------------------------------------------------
+function CharArt.Pedestrian(nvg, x, y, s, walk, t)
+    local k = s * 1.05
+    local bob = abs(sin(walk * 7)) * k * 0.05
+    local leg = sin(walk * 7) * k * 0.16
+    nvgSave(nvg)
+    nvgTranslate(nvg, x, y - bob)
+    Art.SoftShadow(nvg, 0, bob, k * 0.32, k * 0.09, 0.7)
+    -- 腿
+    nvgBeginPath(nvg)
+    nvgMoveTo(nvg, -k * 0.12, -k * 0.42); nvgLineTo(nvg, -k * 0.12 - leg, -k * 0.02)
+    nvgMoveTo(nvg, k * 0.12, -k * 0.42); nvgLineTo(nvg, k * 0.12 + leg, -k * 0.02)
+    nvgStrokeColor(nvg, col({ 62, 70, 96, 255 })); nvgStrokeWidth(nvg, max(1.6, k * 0.13)); nvgStroke(nvg)
+    -- 身体
+    nvgBeginPath(nvg); nvgRoundedRect(nvg, -k * 0.26, -k * 1.0, k * 0.52, k * 0.62, k * 0.2)
+    nvgFillColor(nvg, col({ 214, 64, 74, 255 })); nvgFill(nvg); inkStroke(nvg, max(1, k * 0.06))
+    -- 头
+    fillCircle(nvg, 0, -k * 1.22, k * 0.24, col(PAL.skin))
+    nvgBeginPath(nvg); nvgCircle(nvg, 0, -k * 1.22, k * 0.24); inkStroke(nvg, max(1, k * 0.06))
+    fillCircle(nvg, 0, -k * 1.34, k * 0.2, col({ 72, 52, 44, 255 }))
+    nvgRestore(nvg)
 end
 
 return CharArt

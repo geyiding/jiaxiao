@@ -14,6 +14,7 @@ local Config = require("game/Config")
 local Art = require("game/Art")
 local CharArt = require("game/CharArt")
 local RoadArt = require("game/RoadArt")
+local NavStrip = require("game/NavStrip")
 local TopDownArt = require("game/TopDownArt")
 local AssetLoader = require("game/AssetLoader")
 local Game = require("game/Game")
@@ -26,6 +27,8 @@ function Views.Init()
     Art.FONT = UI.Theme.FontFace("sans", "normal")
     Art.FONT_BOLD = UI.Theme.FontFace("sans", "bold")
 end
+
+Views.NavStrip = NavStrip
 
 ---------------------------------------------------------------------------
 -- NineSlice：九宫格立体材质底框（替代裸几何边框）
@@ -106,9 +109,7 @@ Views.LessonTag = lessonTag
 
 function RoadView:Init(props)
     props = props or {}
-    props.onClick = function()
-        if Game.Driving() then Game.PointAt("road") end
-    end
+    props.pointerEvents = "none"
     UI.Widget.Init(self, props)
 end
 
@@ -143,9 +144,7 @@ Views.MirrorView = MirrorView
 
 function MirrorView:Init(props)
     props = props or {}
-    props.onClick = function()
-        if Game.Driving() then Game.PointAt("mirror") end
-    end
+    props.pointerEvents = "none"
     UI.Widget.Init(self, props)
 end
 
@@ -221,19 +220,7 @@ end
 
 function DashStrip:Init(props)
     props = props or {}
-    props.onClick = function(e)
-        if not Game.Driving() or not Game.drive then return end
-        local l = self:GetAbsoluteLayout()
-        local x = e and e.x or (l.x + l.w * 0.5)
-        local rel = (x - l.x) / max(1, l.w)
-        if rel < 0.34 then
-            Game.PointAt("dash")
-            return
-        end
-        local slot = math.floor((rel - 0.34) / 0.66 * #DASH_ITEMS) + 1
-        local item = DASH_ITEMS[max(1, min(#DASH_ITEMS, slot))]
-        if item then Game.DoIt(item.id) end
-    end
+    props.pointerEvents = "none"
     UI.Widget.Init(self, props)
 end
 
@@ -293,33 +280,7 @@ local cabinOpts = { gaze = -1 }
 
 function CabinView:Init(props)
     props = props or {}
-    local dragging = false
-    local startX = 0
-    props.onPointerDown = function(e)
-        if not Game.Driving() then return end
-        local l = self:GetAbsoluteLayout()
-        if e and e.x and e.x <= l.x + l.w * 0.54 then
-            dragging = true
-            startX = e.x
-        end
-    end
-    props.onPointerMove = function(e)
-        if not dragging or not e or not e.x then return end
-        local delta = (e.x - startX) / 56
-        Game.SetCoachSteer(delta)
-    end
-    props.onPointerUp = function()
-        if dragging then
-            dragging = false
-            Game.SetCoachSteer(0)
-        end
-    end
-    props.onPointerLeave = function()
-        if dragging then
-            dragging = false
-            Game.SetCoachSteer(0)
-        end
-    end
+    props.pointerEvents = "none"
     UI.Widget.Init(self, props)
 end
 
@@ -379,11 +340,11 @@ function CabinView:Render(nvg)
         nvgFillColor(nvg, Art.rgba(220, 30, 40, 50 * slow)); nvgFill(nvg)
     end
 
-    -- 抢方向盘提示条（当方向偏移时闪烁提示左右拖动）
+    -- 方向跑偏：提示喊话纠偏
     if d and d.car and abs(d.car.steerBias or 0) > 0.12 and not Game.exam then
         local a = 0.55 + 0.45 * sin(t * 12)
         AssetLoader.DrawNineSlice(nvg, "pill", x + 10, y + 6, lw - 20, 22, a)
-        Art.TextPlain(nvg, x + lw * 0.5, y + 17, "◀ 拖动方向盘纠偏 ▶", 11, PAL.perfect, a)
+        Art.TextPlain(nvg, x + lw * 0.5, y + 17, "车跑偏了！喊「回正」", 11, PAL.perfect, a)
     end
 
     -- 技能 / 紧张（内缩避开九宫格边饰）

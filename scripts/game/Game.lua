@@ -17,9 +17,9 @@ local Game = {}
 
 local LESSON_PLANS = {
     sub3 = {
-        { "start", "line", "turn", "goose", "park" },
-        { "start", "lane_change", "intersection", "shift", "park_exit" },
-        { "night_road", "turn", "shift", "goose", "park" },
+        { "start", "line", "goose", "park" },
+        { "start", "line", "crosswalk", "line", "park" },
+        { "start", "line", "turn_right", "crosswalk", "park" },
     },
     sub2 = {
         { "reverse_bay", "parallel", "slope", "scurve" },
@@ -29,9 +29,37 @@ local LESSON_PLANS = {
 }
 
 local EXAM_PLANS = {
-    sub3 = { "start", "turn", "intersection", "park", "park_exit" },
+    sub3 = { "start", "line", "crosswalk", "turn_right", "park" },
     sub2 = { "reverse_bay", "parallel", "slope", "scurve" },
 }
+
+-- 难度决定路线复杂度：D1 全直道，D2 加人行横道，D3 加转弯，D4 加路口红绿灯，D5 加连续转弯
+local ROUTE_TIERS = {
+    [1] = { turns = false, crossings = false, lights = false },
+    [2] = { turns = false, crossings = true,  lights = false },
+    [3] = { turns = true,  crossings = true,  lights = false },
+    [4] = { turns = true,  crossings = true,  lights = true },
+    [5] = { turns = true,  crossings = true,  lights = true },
+    [6] = { turns = true,  crossings = true,  lights = true },
+}
+
+--- 按难度过滤考点：路线复杂度随驾校等级逐步解锁
+local function filterPlanByTier(plan, tier)
+    local cfg = ROUTE_TIERS[tier] or ROUTE_TIERS[1]
+    local out = {}
+    for _, kind in ipairs(plan) do
+        local isTurn = (kind == "turn" or kind == "turn_left" or kind == "turn_right")
+        local isCross = (kind == "crosswalk")
+        local isLight = (kind == "intersection")
+        local keep = true
+        if isTurn and not cfg.turns then keep = false end
+        if isCross and not cfg.crossings then keep = false end
+        if isLight and not cfg.lights then keep = false end
+        if keep then out[#out + 1] = kind end
+    end
+    if #out == 0 then out[1] = plan[1] end
+    return out
+end
 
 function Game.Init(opts)
     opts = opts or {}
@@ -225,7 +253,7 @@ function Game.StartLesson(opts)
 
     -- 判断是否为扩展模式（默认启用全量 v0.2~v0.5 问题驱动；若旧 test_logic 调用无参且未进 school 则同样平滑运行）
     local useV2 = not (opts and opts.legacy == true)
-    local plan = useV2 and LESSON_PLANS[Game.mode][Game.lesson] or Config.LESSON_PLAN[Game.lesson]
+    local plan = useV2 and filterPlanByTier(LESSON_PLANS[Game.mode][Game.lesson], Game.tier) or Config.LESSON_PLAN[Game.lesson]
     local weather = "sunny"
     local lightSim = false
     if useV2 and Game.mode == "sub3" and Game.lesson == 3 then
@@ -260,7 +288,7 @@ function Game.StartExam(opts)
     Game.skillBefore = st.skill
 
     local useV2 = not (opts and opts.legacy == true)
-    local plan = useV2 and EXAM_PLANS[Game.mode] or Config.EXAM_PLAN
+    local plan = useV2 and filterPlanByTier(EXAM_PLANS[Game.mode], Game.tier) or Config.EXAM_PLAN
     local weather = (useV2 and Game.mode == "sub3" and Game.tier >= 3) and "rain" or "sunny"
     newDrive("exam", plan, { v2Enabled = useV2, weather = weather, lightSim = (useV2 and Game.mode == "sub3" and Game.tier >= 3) })
     setState("drive")

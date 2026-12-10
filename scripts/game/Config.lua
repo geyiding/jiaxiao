@@ -106,6 +106,14 @@ Config.SLOWMO_U = 3.0
 Config.SLOWMO_V = 2.5
 Config.SLOWMO_SCALE = 0.3
 
+-- 红灯 / 斑马线：停稳后必须等待的秒数（等红灯的体感节拍）
+Config.LIGHT_WAIT = 1.8
+Config.CROSSWALK_WAIT = 1.5
+Config.PED_SPEED = 2.2
+Config.LIGHT_YELLOW_DIST = 30
+Config.LIGHT_RED_DIST = 18
+Config.PED_TRIGGER_DIST = 26
+
 ---------------------------------------------------------------------------
 -- 7 名学员（GDD §14.10 性格矩阵）
 ---------------------------------------------------------------------------
@@ -263,7 +271,6 @@ Config.EVENT_SMART_BONUS = {
 }
 Config.SUDDEN_EVENTS = {
     goose        = true,
-    intersection = true,
     lane_change  = true,
     bus_stop     = true,
 }

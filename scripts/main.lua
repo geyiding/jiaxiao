@@ -3,7 +3,7 @@
 -- ============================================================================
 -- 驾校教练模拟器 · 完整版（v0.2~v0.5 + 正式美术 + 本地音效 + 双端存档）
 -- 方案文档：docs/GDD.md
--- 桌面调试：空格=副刹（按住），Z=喊话指令盘/直接喊停，1/2/3=喊话选项，X=安抚，C=拉手刹，A/D=抢方向盘，V=指点，F=代劳，T=枸杞茶
+-- 桌面调试：空格=副刹（按住），Z=喊话指令盘，1/2/3=喊话选项，X=安抚，T=枸杞茶
 -- ============================================================================
 
 local UI = require("urhox-libs/UI")
@@ -58,12 +58,7 @@ local function HandleKeys()
         if opts[3] then Game.CastYell(opts[3].cmd) end
     end
     if input:GetKeyPress(KEY_X) then Game.Calm() end
-    if input:GetKeyPress(KEY_C) then Game.PullHandbrake() end
-    if input:GetKeyPress(KEY_V) then Game.PointAt("mirror") end
-    if input:GetKeyPress(KEY_F) then Game.DoIt("lights") end
     if input:GetKeyPress(KEY_T) then Game.Tea() end
-    if input:GetKeyDown(KEY_A) then Game.SetCoachSteer(-0.7)
-    elseif input:GetKeyDown(KEY_D) then Game.SetCoachSteer(0.7) end
 end
 
 ---@param eventType string

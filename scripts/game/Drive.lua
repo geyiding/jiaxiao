@@ -6,6 +6,7 @@ local Student = require("game/Student")
 local Problems = require("game/Problems")
 local Director = require("game/Director")
 local Audio = require("game/Audio")
+local Route = require("game/Route")
 
 local Drive = {}
 Drive.__index = Drive
@@ -19,6 +20,7 @@ local PHASE_MAP = {
     line         = "cruise",
     goose        = "hazard",
     intersection = "junction",
+    crosswalk    = "junction",
     lane_change  = "lane",
     bus_stop     = "hazard",
     night_road   = "night",
@@ -30,6 +32,8 @@ local PHASE_MAP = {
     -- v0.3 补全的考点类型（让 turn/start/shift/prestart/park 五类问题不再是死数据）
     start        = "start",
     turn         = "turn",
+    turn_left    = "turn",
+    turn_right   = "turn",
     park         = "park",
     shift        = "shift",
 }
@@ -45,6 +49,12 @@ local SOFT_KINDS = {
     start = true,
     shift = true,
     park  = true,
+}
+
+-- 必须完全停稳才能通过的考点（红灯 / 斑马线有行人）
+local STOP_KINDS = {
+    intersection = true,
+    crosswalk    = true,
 }
 
 local function contains(tbl, val)
@@ -69,6 +79,10 @@ function Drive.New(student, kind, plan, listener, opts)
     d.plan = plan
     d.listener = listener
     d.director = opts.director or Director.New(d.tier, d.exam, d.modeType, d.remindedCat)
+
+    -- 路线：把考点序列编译成带真实几何的路径（弯道有曲率、路口有宽度）
+    d.route = (d.modeType == "sub2") and Route.Compile({ "line" }) or Route.Compile(plan, { firstTurnDir = opts.firstTurnDir })
+    d.routeAngle = 0
 
     d.nextIdx = 1
     d.cur = nil
@@ -129,6 +143,7 @@ function Drive.New(student, kind, plan, listener, opts)
     d.mode = "cruise"
     d.holdT = 0
     d.coachBrake = false
+    d.waitLight = false
     d.time = 0
     d.endT = -1
     d.done = false
@@ -168,7 +183,7 @@ function Drive.New(student, kind, plan, listener, opts)
     end
 
     d:Spawn(d.plan[1] == "start" and Config.START_SPAWN or Config.FIRST_SPAWN)
-    student:SetFoot(Student.GAS, 0.3)
+    student:SetFoot(Student.OFF_BRAKE, 0.25)
     student:Say(d.exam and Config.LINES.exam or Config.LINES.start, 1.4)
     return d
 end
@@ -320,7 +335,7 @@ function Drive:ActivateProblem(prob, forceImmediate)
     if ch == "face" or ch == "voice" then
         self.student:SetFace(prob.fatal and "panic" or "nervous", 1.8)
     elseif ch == "foot" then
-        self.student:SetFoot(prob.id == "D01" and Student.GAS or 1.5, 0.2, true)
+        self.student:SetFoot(Student.OFF_BRAKE, 0.2, true)
     elseif ch == "hand" then
         self.car.steerBias = (random() < 0.5 and -1 or 1) * 0.42
         self.student:SetFace("nervous", 1.6)
@@ -433,11 +448,18 @@ function Drive:Spawn(ahead)
         gap = 0, gapText = nil, result = nil,
         x = 0, fade = 1, fly = false, fh = 0, fvh = 0, walk = 0, honkT = 0,
         soft = SOFT_KINDS[kind] == true,
+        turnDir = 1, pedX = nil, pedWalk = 0, pedSpeed = 1.5,
     }
     if kind == "goose" then e.x = -4.4 end
+    local mark = self.route and self.route.marks[self.nextIdx]
+    if mark then e.turnDir = mark.dir end
     if kind == "intersection" then
+        self.env.signal = "red"
+        self.env.crosswalk = true
+    elseif kind == "crosswalk" then
         self.env.signal = "green"
         self.env.crosswalk = true
+        e.pedX = 4.6
     else
         self.env.signal = "green"
         self.env.crosswalk = false
@@ -491,10 +513,13 @@ local function brakeDist(v, a) return v * v / (2 * a) end
 
 -- 新考点类型的预警台词（避免统一说「前面有障碍」）
 local KIND_NOTICE_LINES = {
-    start = "起步前检查一下…",
-    turn  = "前面路口，慢点…",
-    park  = "靠边停车咯…",
-    shift = "注意换挡…",
+    start      = "起步前检查一下…",
+    turn       = "前面路口，慢点…",
+    turn_left  = "前面要左转…",
+    turn_right = "前面要右转…",
+    crosswalk  = "前面人行道…",
+    park       = "靠边停车咯…",
+    shift      = "注意换挡…",
 }
 
 local function notice(self, e, rem)
@@ -504,7 +529,7 @@ local function notice(self, e, rem)
             e.triggered = true
             e.noticed = true
             st:SetFace("nervous", 1.8)
-            st:SetFoot(1.5, 0.08, true, "hesitate")
+            st:SetFoot(0.55, 0.08, true, "hesitate")
             if e.kind == "goose" then
                 st:Say(Config.LINES.noticeGoose, 1.3)
                 self:Floater("突然冲出!", 0, e.s, 3.2, Config.PAL.perfect, 18, 1.0)
@@ -525,8 +550,20 @@ local function notice(self, e, rem)
             e.noticed = true
             st:SetFace("focus", 2.2)
             st:Say(KIND_NOTICE_LINES[e.kind] or Config.LINES.noticeStatic, 1.4)
-            st:SetFoot(1.45, 0.12, false, "ready")
+            st:SetFoot(0.30, 0.12, false, "ready")
         end
+    end
+end
+
+-- 路口 / 人行横道：接近时信号灯自动变化，让「该减速/该停」有路面依据
+local function updateSignal(self, e, rem)
+    if not e or e.state == "gone" or e.state == "clear" then return end
+    if e.kind ~= "intersection" and e.kind ~= "crosswalk" then return end
+    if self.waitLight then return end
+    if e.kind == "crosswalk" and rem <= Config.PED_TRIGGER_DIST and not e.pedStarted then
+        e.pedStarted = true
+        self:Floater("行人过街!", 0, e.s, 3.0, Config.PAL.perfect, 18, 1.0)
+        Audio.Play("horn", 0.3)
     end
 end
 
@@ -538,20 +575,20 @@ local function decide(self, e)
     e.intent = st:Roll(e.kind)
     e.t = 0
     if e.intent == "good" then
-        st:SetFoot(Student.BRAKE, 0.18, false, "brake")
+        st:SetFoot(Student.ON_BRAKE, 0.18, false, "brake")
         st:SetFace("focus", 1.6)
         st:Say(Config.LINES.decideOk, 1.3)
     elseif e.intent == "late" then
-        st:SetFoot(1.25, 0.05, true, "hesitate")
+        st:SetFoot(0.42, 0.05, true, "hesitate")
         st:SetFace("nervous", 2.2)
         st:Say(Config.LINES.decideLate, 1.4)
     elseif e.intent == "gas" then
-        st:SetFoot(1.50, 0.08, true, "search")
+        st:SetFoot(Student.OFF_BRAKE, 0.08, true, "search")
         st:SetFace("nervous", 2.2)
         st:Say(Config.LINES.searchBrake, 1.3)
         e.actT = Config.GAS_DELAY
     else
-        st:SetFoot(1.40, 0.0, true, "search")
+        st:SetFoot(Student.OFF_BRAKE, 0.0, true, "search")
         st:SetFace("nervous", 2.0)
         st:Say(Config.LINES.searchFreeze, 1.3)
         e.actT = Config.FREEZE_DELAY
@@ -565,7 +602,7 @@ local function stepIntent(self, e, dt, rem)
         e.yellT = e.yellT - dt
         if e.yellT < 0 then
             self.mode = "hard"
-            st:SetFoot(Student.BRAKE, 1.0, false, "brake")
+            st:SetFoot(Student.ON_BRAKE, 1.0, false, "brake")
             st:SetFace("nervous", 1.0)
         end
         return
@@ -574,12 +611,12 @@ local function stepIntent(self, e, dt, rem)
     if e.intent == "good" then
         if rem <= brakeDist(v, Config.SOFT_DECEL) + Config.SOFT_GAP then
             self.mode = "soft"
-            st:SetFoot(Student.BRAKE, 0.6, false, "brake")
+            st:SetFoot(Student.ON_BRAKE, 0.6, false, "brake")
         end
     elseif e.intent == "late" then
         if rem <= brakeDist(v, Config.HARD_DECEL) + Config.LATE_GAP then
             self.mode = "hard"
-            st:SetFoot(Student.BRAKE, 1.0, false, "brake")
+            st:SetFoot(Student.ON_BRAKE, 1.0, false, "brake")
             st:SetFace("panic", 0.8)
         end
     elseif e.actT >= 0 then
@@ -587,14 +624,14 @@ local function stepIntent(self, e, dt, rem)
         if e.actT < 0 then
             if e.intent == "gas" then
                 self.mode = "gas"
-                st:SetFoot(Student.GAS, 1.0, false, "gas")
+                st:SetFoot(Student.OFF_BRAKE, 1.0, false, "gas")
                 st:SetFace("panic", 3.0)
                 st:Say(Config.LINES.decideGas, 1.6)
                 self:Floater("轰!", -0.6, self.car.s - Config.CAR_LEN, 0.6, Config.PAL.bad, 26, 0.9)
                 Audio.Play("gas", 0.55)
             else
                 self.mode = "coast"
-                st:SetFoot(1.55, 0.0, false, "freeze")
+                st:SetFoot(0.75, 0.0, false, "freeze")
                 st:SetFace("freeze", 3.0)
                 st:Say(Config.LINES.freeze, 1.6)
             end
@@ -618,7 +655,7 @@ local function resolve(self, e, key)
         self.flash, self.flashColor = 0.6, Config.PAL.bad
         self.airbag = 1.3
         st:SetFace("dizzy", 1.6)
-        st:SetFoot(1.5, 0.0, false, "cruise")
+        st:SetFoot(Student.OFF_BRAKE, 0.25, false, "cruise")
         Audio.Play("crash", 0.75)
         self.director:RecordTimeline(self.time, { id = "CRASH", name = "撞车事故", deduct = 100, fatal = true }, "crash", e.kind)
         if e.kind == "goose" then
@@ -656,7 +693,7 @@ local function resolve(self, e, key)
         else
             st:SetFace("nervous", 1.2); st:Say(Config.LINES.saved, 1.4)
         end
-        st:SetFoot(Student.BRAKE, 0.5, false, "brake")
+        st:SetFoot(Student.ON_BRAKE, 0.5, false, "brake")
         if key == "perfect" then
             self.shake = 0.5
             self.flash, self.flashColor = 0.35, Config.PAL.perfect
@@ -689,6 +726,8 @@ function Drive:PassEvent(e)
     e.result = e.result or "pass"
     self.prev = e
     self.cur = nil
+    self.waitLight = false
+    self.env.signal = "green"
     if self.nextIdx <= #self.plan and not (self.exam and self.crashed) then
         self:Spawn(Config.SPAWN_AHEAD)
     else
@@ -796,7 +835,7 @@ function Drive:Yell()
     if ok then
         e.yellOk = true
         e.yellT = Config.YELL_REACT + st.tension * 0.004
-        st:SetFoot(1.3, 0.0, false, "ready")
+        st:SetFoot(0.35, 0.0, false, "ready")
         st:SetFace("nervous", 1.0)
         st:Say(Config.LINES.yellOk, 1.2)
     else
@@ -824,113 +863,41 @@ function Drive:Calm()
     return true
 end
 
---- 抢方向盘（手部持续拖动 -1..1）
+--- 口头纠偏：等价于喊「回正」（不再有方向盘拖拽输入）
 function Drive:SetCoachSteer(norm)
     norm = max(-1, min(1, norm or 0))
-    local delta = abs(norm - self.car.prevCoachSteer)
-    self.car.prevCoachSteer = self.car.coachSteer
-    self.car.coachSteer = norm
     if abs(norm) > 0.12 then
-        self.director:SetBusy("hand", 0.5)
-        -- 抢太猛触发 G03/K01 连锁
-        if self.v2Enabled and delta > 0.85 then
-            self.student:AddTension(8)
-            self.shake = max(self.shake, 0.35)
-            local chains = self.director:EvaluateChains(self, "STEER", "steer_over")
-            for _, cid in ipairs(chains) do
-                local cp = Problems.BY_ID[cid]
-                if cp then self:ActivateProblem(cp, false) end
-            end
-        end
-        for _, ap in ipairs(self.activeProblems) do
-            if not ap.resolved and contains(ap.def.fixes, "steer") then
-                self:ResolveProblem(ap, "steer", true)
-                break
-            end
-        end
+        self:CastYell("回正")
     end
 end
 
---- 拉手刹（手部 0.5s）
+--- 手段别名：拉手刹 = 喊「拉手刹」
 function Drive:PullHandbrake()
-    self.director:SetBusy("hand", 0.5)
-    Audio.Play("handbrake", 0.65)
-    self.dash.handbrakeOn = not self.dash.handbrakeOn
-
-    -- 车速快时急拉手刹 = 搞笑甩尾
-    if self.car.v > 4.5 then
-        self.shake = 0.7
-        self.car.yaw = (random() < 0.5 and -1 or 1) * 0.28
-        self.student:AddTension(15)
-        self.student:SetFace("panic", 1.5)
-        self.student:Say("教练拉手刹漂移啦！", 1.5)
-        self:Banner("高速拉手刹甩尾！", "bad", "紧张+15", 1.2)
-        return false
-    end
-
-    for _, ap in ipairs(self.activeProblems) do
-        if not ap.resolved and contains(ap.def.fixes, "handbrake") then
-            self:ResolveProblem(ap, "handbrake", true)
-            return true
-        end
-    end
-    self:Banner("手刹已拉紧", "good", "防溜车", 0.9)
-    return true
+    return self:CastYell("拉手刹")
 end
 
 --- 指点（手部 1.0s，不出声提醒，紧张不涨，0.8s 生效）
 function Drive:PointAt(target)
-    self.director:SetBusy("hand", 1.0)
-    Audio.Play("click", 0.45)
-    for _, ap in ipairs(self.activeProblems) do
-        if not ap.resolved and (contains(ap.def.fixes, "point") or ap.def.tell.ch == target or ap.def.pointTarget == target) then
-            ap.pointT = 0.8
-            self:Banner("指点提醒", "good", target == "mirror" and "看后视镜" or (target == "dash" and "看仪表盘" or "看前方路况"), 0.9)
-            return true
-        end
-    end
-    return false
+    local cmd = (target == "mirror") and "看镜子" or ((target == "dash") and "看路" or "看远处")
+    return self:CastYell(cmd)
 end
 
---- 代劳（手部 0.5s，立即修复开关，考试锁死，不涨熟练度且增加依赖）
+--- 口头指令：等价于喊对应开关的指令（不再替她操作）
+local SWITCH_CMD = {
+    blinker  = "打灯",
+    lights   = "打灯",
+    wiper    = "看路",
+    seatbelt = "安全带",
+    handbrake= "拉手刹",
+    phone    = "别看手机",
+    visor    = "看远处",
+    door     = "关门",
+    gear     = "挂P挡",
+    mirror   = "看镜子",
+}
+
 function Drive:DoIt(switchId)
-    if self.exam then
-        self:Floater(Config.LINES.examDoitLock, 0, self.car.s + 3, 1.5, Config.PAL.warn, 20, 1.1)
-        Audio.Play("horn", 0.35)
-        return false
-    end
-    self.director:SetBusy("hand", 0.5)
-    Audio.Play("click", 0.55)
-
-    -- 灯光模拟直接代操作
-    if switchId == "lights" and self.lightSim.active and self.lightSim.prompt then
-        local p = self.lightSim.prompt
-        self.dash.lights = p.expect
-        self.lightSim.passedCount = self.lightSim.passedCount + 1
-        self:Banner("代劳切灯", "warn", p.text, 0.9)
-        self:AdvanceLightSim()
-        return true
-    end
-
-    for _, ap in ipairs(self.activeProblems) do
-        if not ap.resolved and (ap.def.switchId == switchId or contains(ap.def.fixes, "doit")) then
-            if not switchId or ap.def.switchId == switchId then
-                self:ResolveProblem(ap, "doit", true)
-                return true
-            end
-        end
-    end
-
-    -- 自由拨开关兜底
-    if switchId == "blinker" then self.dash.blinker = (self.dash.blinker == "none") and "left" or "none"
-    elseif switchId == "lights" then self.dash.lights = (self.dash.lights == "off") and "low" or "off"
-    elseif switchId == "wiper" then self.dash.wiperOn = not self.dash.wiperOn
-    elseif switchId == "seatbelt" then self.dash.seatbeltOff = false
-    elseif switchId == "handbrake" then self.dash.handbrakeOn = false
-    elseif switchId == "phone" then self.dash.phoneOnDash = false
-    elseif switchId == "visor" then self.dash.sunGlare = false
-    end
-    return true
+    return self:CastYell(SWITCH_CMD[switchId] or "慢点")
 end
 
 ---------------------------------------------------------------------------
@@ -1017,6 +984,7 @@ function Drive:Update(dt)
             decide(self, e)
         end
     end
+    updateSignal(self, e, rem)
     if e and e.sigChangeT and e.sigChangeT >= 0 then
         e.sigChangeT = e.sigChangeT - dt
         if e.sigChangeT < 0 then
@@ -1048,7 +1016,7 @@ function Drive:Update(dt)
         self.holdT = self.holdT - dt
         if self.holdT <= 0 then
             self.mode = "cruise"
-            st:SetFoot(Student.GAS, 0.3, false, "cruise")
+            st:SetFoot(Student.OFF_BRAKE, 0.25, false, "cruise")
             if self.prev then self.prev.state = "gone" end
             self.prev = self.cur
             if self.prev then self.prev.state = "clear" end
@@ -1076,6 +1044,12 @@ function Drive:Update(dt)
     car.a = a
     car.v = min(Config.V_MAX, max(0, car.v + a * dt))
     car.s = car.s + car.v * dt
+
+    -- 相机朝向平滑跟随路线（带滞后，让转弯产生「车头在转」的体感）
+    if self.route then
+        local _, _, rh = self.route:Sample(car.s + 3.0)
+        self.routeAngle = self.routeAngle + (rh - self.routeAngle) * min(1, dt * 2.2)
+    end
 
     -- 横向偏移 & 方向盘纠偏
     local netSteer = car.steerBias + car.coachSteer * 0.9
@@ -1112,6 +1086,31 @@ function Drive:Update(dt)
         elseif gapReal <= 0 and (car.v > 0.2 or e.state == "decided") then
             e.gap = 0
             resolve(self, e, "crash")
+        elseif car.v <= 0 and STOP_KINDS[e.kind] and gapReal > 0 and gapReal < 30 then
+            -- 路口 / 人行横道：停稳在停止线前 → 等红灯 / 让行人 → 变绿放行
+            if not self.waitLight then
+                self.waitLight = true
+                self.waitT = (e.kind == "crosswalk") and Config.CROSSWALK_WAIT or Config.LIGHT_WAIT
+                self.waitKey = e.coachSaved and "save" or (e.coachGrab and "grab" or (e.yellOk and "yell" or "self"))
+                self.mode = "hold"
+                self.holdT = 99
+                st:SetFoot(Student.ON_BRAKE, 0.4, false, "brake")
+                st:Say((e.kind == "crosswalk") and "有人过马路…" or "红灯，等等~", 1.6)
+                self:Banner((e.kind == "crosswalk") and "礼让行人" or "红灯停", "good", "停稳等待", 1.2)
+                if self.waitKey ~= "self" then
+                    self.stats[self.waitKey] = (self.stats[self.waitKey] or 0) + 1
+                    self.director:NoteSave(self.time)
+                end
+            end
+            self.waitT = self.waitT - dt
+            if self.waitT <= 0 then
+                self.env.signal = "green"
+                self.waitLight = false
+                self.mode = "cruise"
+                self.holdT = 0
+                st:SetFoot(Student.OFF_BRAKE, 0.25, false, "cruise")
+                self:PassEvent(e)
+            end
         elseif car.v <= 0 and e.state == "decided" then
             e.gap = gapReal
             local key
@@ -1187,6 +1186,13 @@ function Drive:UpdateObjects(dt)
         elseif e and e.kind == "intersection" then
             if e.triggered or e.state == "decided" then
                 e.ebikeX = max(1.1, (e.ebikeX or 3.8) - 5.2 * dt)
+            end
+        elseif e and e.kind == "crosswalk" then
+            -- 行人从右侧走上斑马线，走到路中间停住
+            if e.pedStarted then
+                e.pedX = e.pedX - Config.PED_SPEED * dt
+                e.pedWalk = (e.pedWalk or 0) + dt
+                if e.pedX < -0.6 then e.pedX = -0.6; e.pedWalk = e.pedWalk + dt * 0.3 end
             end
         elseif e and (e.kind == "bus_stop" or e.kind == "lane_change") then
             if e.triggered or e.state == "decided" then
