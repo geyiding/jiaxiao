@@ -60,25 +60,45 @@ local function run()
     assert(math.abs(rt:CurvatureAt(turnSeg.evS) - turnSeg.curv) < 1e-6, "CurvatureAt on arc")
     assert(math.abs(rt:CurvatureAt(5)) < 1e-6, "CurvatureAt on straight")
 
-    print("=== 2. 难度分层（考点数量必须保持不变） ===")
-    local fullPlan = { "start", "turn", "crosswalk", "intersection", "turn_s", "park" }
-    local lastCount = nil
-    for tier = 1, 6 do
-        local out = Game.RoutePlan(fullPlan, tier)
-        local lockedLeft = 0
-        for _, kind in ipairs(out) do
-            if kind == "crosswalk" or kind == "intersection" or kind == "turn_s" then
-                if tier < (kind == "crosswalk" and 3 or (kind == "intersection" and 4 or 5)) then
-                    lockedLeft = lockedLeft + 1
-                end
+    print("=== 2. 难度分层（3 节课 × 6 难度，考点数量必须保持不变） ===")
+    -- 与 Game.lua 的 LESSON_PLANS 保持一致
+    local LESSON_PLANS = {
+        { "start", "line", "turn", "park" },
+        { "start", "turn", "crosswalk", "line", "park" },
+        { "start", "turn", "intersection", "turn_s", "park" },
+    }
+    for lesson, plan in ipairs(LESSON_PLANS) do
+        local lastCount = nil
+        for tier = 1, 6 do
+            local out = Game.RoutePlan(plan, tier)
+            print(string.format("  L%d D%d (%d) -> %s", lesson, tier, #out, table.concat(out, " > ")))
+            assert(#out == #plan, string.format("L%d D%d: event count changed", lesson, tier))
+            -- 不允许连续两个同款考点（会显得单调）
+            for i = 2, #out do
+                assert(out[i] ~= out[i - 1], string.format("L%d D%d: duplicate adjacent %s", lesson, tier, out[i]))
             end
+            -- 未解锁的路段不能出现
+            if tier < 2 then
+                for _, k in ipairs(out) do assert(k ~= "turn" and k ~= "turn_s", "L" .. lesson .. " D1 must be straight") end
+            end
+            if tier < 3 then
+                for _, k in ipairs(out) do assert(k ~= "crosswalk", "L" .. lesson .. " D" .. tier .. " has crosswalk") end
+            end
+            if tier < 4 then
+                for _, k in ipairs(out) do assert(k ~= "intersection", "L" .. lesson .. " D" .. tier .. " has intersection") end
+            end
+            if tier < 5 then
+                for _, k in ipairs(out) do assert(k ~= "turn_s", "L" .. lesson .. " D" .. tier .. " has scurve") end
+            end
+            lastCount = #out
         end
-        print(string.format("  D%d (%d 个考点) -> %s", tier, #out, table.concat(out, " > ")))
-        assert(lockedLeft == 0, "tier " .. tier .. " contains locked segment")
-        if lastCount then assert(#out == lastCount, "event count must not shrink at tier " .. tier) end
-        lastCount = #out
+        -- D2 起，每节课都该有转弯（否则玩家永远只看到直道）
+        local d2 = Game.RoutePlan(plan, 2)
+        local hasTurn = false
+        for _, k in ipairs(d2) do if k == "turn" then hasTurn = true end end
+        assert(hasTurn, string.format("L%d: D2 should have a turn", lesson))
     end
-    print("  event count constant across all tiers: OK")
+    print("  event count constant, no duplicates, unlocks respected: OK")
 
     print("=== 3. 三种路线各跑一局 ===")
     local scenarios = {

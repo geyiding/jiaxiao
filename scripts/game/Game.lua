@@ -15,10 +15,12 @@ local UpdateNotes = require("data/UpdateNotes")
 
 local Game = {}
 
+-- 每节课的「完整」路线：把所有路段都写进来，实际跑哪条由 filterPlanByTier 按难度决定。
+-- 这样第 1 节课在 D2 就有转弯，而不是把新路段全堆到后面几节。
 local LESSON_PLANS = {
     sub3 = {
-        { "start", "line", "goose", "park" },
-        { "start", "turn", "line", "crosswalk", "park" },
+        { "start", "line", "turn", "park" },
+        { "start", "turn", "crosswalk", "line", "park" },
         { "start", "turn", "intersection", "turn_s", "park" },
     },
     sub2 = {
@@ -43,10 +45,15 @@ local ROUTE_TIERS = {
     [6] = { turns = true,  crossings = true,  lights = true,  scurve = true },
 }
 
--- 低难度下把尚未解锁的路段替换成直道上可完成的等价考点，保证每节课的考点数量不变
+-- 低难度下把尚未解锁的路段替换成直道上可完成的等价考点，保证每节课的考点数量不变。
+-- 候选按顺序尝试，跳过与上一个考点相同的，避免连续两个同款障碍。
 local TIER_FALLBACK = {
-    turn = "line", turn_left = "line", turn_right = "line", turn_s = "line",
-    crosswalk = "bus_stop", intersection = "goose",
+    turn       = { "line", "bus_stop" },
+    turn_left  = { "line", "bus_stop" },
+    turn_right = { "line", "bus_stop" },
+    turn_s     = { "lane_change", "goose" },
+    crosswalk  = { "goose", "line" },
+    intersection = { "bus_stop", "lane_change" },
 }
 
 --- 按难度过滤考点：路线复杂度随驾校等级逐步解锁
@@ -59,7 +66,16 @@ local function filterPlanByTier(plan, tier)
         if kind == "crosswalk" and not cfg.crossings then locked = true end
         if kind == "intersection" and not cfg.lights then locked = true end
         if kind == "turn_s" and not cfg.scurve then locked = true end
-        out[#out + 1] = locked and (TIER_FALLBACK[kind] or "line") or kind
+        if locked then
+            local cands = TIER_FALLBACK[kind] or { "line" }
+            local pick = cands[1]
+            for _, c in ipairs(cands) do
+                if c ~= out[#out] then pick = c; break end
+            end
+            out[#out + 1] = pick
+        else
+            out[#out + 1] = kind
+        end
     end
     if #out == 0 then out[1] = plan[1] end
     return out
