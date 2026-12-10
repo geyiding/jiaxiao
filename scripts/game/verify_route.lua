@@ -79,12 +79,13 @@ local function run()
         frames = frames + 1
         if d.waitLight then waits = waits + 1 end
         if d.env.signal ~= "green" then signals[d.env.signal] = (signals[d.env.signal] or 0) + 1 end
-        -- 简单 AI：决策后 1m 内踩副刹
+        -- 简单 AI：决策后按「最晚还来得及」的余量踩副刹，事件结束后松开
         local e = d.cur
-        if e and e.state == "decided" and not d.coachBrake then
+        if e and e.state == "decided" and not d:StudentBraking() then
             local u = (e.s - d.car.s + Config.CAR_PROBE) - d.car.v ^ 2 / (2 * Config.COACH_DECEL)
             if u <= 1.0 then d.coachBrake = true end
         end
+        if not e or e.state ~= "decided" then d.coachBrake = false end
     end
     print(string.format("  frames=%d (%.1fs), done=%s, crashed=%s", frames, frames * DT, tostring(d.done), tostring(d.crashed)))
     print(string.format("  outcomes: %s", table.concat(got, ",")))
