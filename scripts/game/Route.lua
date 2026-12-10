@@ -121,13 +121,13 @@ function Route.Compile(plan, opts)
             emit(len, h + ang)
             autoDir = -autoDir
         elseif def.geo == "scurve" then
-            -- S 弯：先向 dir 转 angle，再反向转回 2×angle，再转回 angle（净朝向不变）
+            -- S 弯：先向 dir 转 angle，再反向转 2×angle，再转回 angle（净朝向不变）
             local ang = rad(def.angle or 60) * dir
             local len = abs(ang) * def.radius
             seg.angle = ang
             seg.radius = def.radius
             emit(len, h + ang)
-            emit(len * 2, h - ang)
+            emit(len * 2, h - 2 * ang)
             emit(len, h + ang)
         elseif def.geo == "crossing" then
             seg.width = def.width
