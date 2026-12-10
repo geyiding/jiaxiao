@@ -34,12 +34,10 @@ local function run()
     local root = Screens.Build()
     UI.SetRoot(root)
 
+    -- 屏幕尺寸：UI.Layout() 用 graphics.width/height 做布局，必须先给值
     local W, H = 390, 844
-    local L = {
-        road = { 0, 44, W, 524 }, nav = { 0, 44, W, 46 }, mirror = { 288, 96, 94, 62 },
-        dash = { 0, 568, W, 34 }, cabin = { 0, 602, W, 164 }, brake = { 216, 774, 166, 62 },
-    }
-    local function place(w, t) w.layout = { x = t[1], y = t[2], w = t[3], h = t[4] } end
+    graphics.width = W
+    graphics.height = H
 
     local function walk(w, fn)
         fn(w)
@@ -47,18 +45,8 @@ local function run()
     end
 
     local function renderAll()
+        UI.Layout()
         walk(root, function(w)
-            local mt = getmetatable(w)
-            local name = mt and mt.__name
-            if name == "RoadView" then place(w, L.road)
-            elseif name == "NavStrip" then place(w, L.nav)
-            elseif name == "MirrorView" then place(w, L.mirror)
-            elseif name == "DashStrip" then place(w, L.dash)
-            elseif name == "CabinView" then place(w, L.cabin)
-            elseif name == "BrakePedal" then place(w, L.brake)
-            elseif not w.layout then
-                w.layout = { x = 10, y = 10, w = 100, h = 100 }
-            end
             if w.visible ~= false and w.Render then
                 w:Render(NVG)
                 renders = renders + 1
