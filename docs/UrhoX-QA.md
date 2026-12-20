@@ -1,0 +1,37 @@
+# 学员试驾 · UrhoX 本地验收
+
+2026-12-20，Windows，UrhoXRuntime 1.42.5，Direct3D 11。使用原项目的 [main.lua](../scripts/main.lua) 和本机运行器，独立桌面静默截图。[启动与操作](../README.md)
+
+## 已验证
+
+- `Play-UrhoX.cmd -Smoke` 从项目中文路径启动，432×828 跑完 60 帧。报告列出 4 台相机、23 个 CustomGeometry 和 8 个 Text3D。初次脚本未等待图形进程，修正后重测通过。
+- [360×667](urhox-evidence/360-pass.json) 和 [390×844](urhox-evidence/390-pass.json) 的原生交互测试各 35/35 通过。通过输入适配层注入按键与触点，检查双指转向加油、换挡、视角、切后台、暂停、口令关闭、设置读回、三项通关、过界、重练和成绩读回。测试使用单独存档。
+- [镜面与失败脚本](urhox-evidence/390-fail.json) 的 19 项断言通过。修正镜壳隐藏后玻璃仍挡住人物、回头时驾驶座头枕挡脸、复盘红线被车尾遮住等问题。独立复核查看了 16 张双屏画面。
+- [音频开启测试](urhox-evidence/audio.json) 初始化 44.1 kHz 立体声，35/35 通过。未做真人听感验收。
+- Lua 5.4 逻辑测试覆盖三科各四档口令反应延迟、8 条边界、斜向碰线、加减速和禁止带速换挡。UI 静态检查扫描 10 个 Lua 文件，0 项严重问题，0 项警告。
+
+| 画面 | 360×667 | 390×844 |
+|---|---|---|
+| 驾驶 | [前窗与三镜](urhox-evidence/360-drive.png) | [前窗与三镜](urhox-evidence/390-drive.png) |
+| 观察 | [内镜](urhox-evidence/360-center.png) · [右倒](urhox-evidence/360-right.png) | [内镜](urhox-evidence/390-center.png) · [右倒](urhox-evidence/390-right.png) |
+| 乘员 | [副驾](urhox-evidence/360-coach.png) · [回头](urhox-evidence/360-rear.png) | [副驾](urhox-evidence/390-coach.png) · [回头](urhox-evidence/390-rear.png) |
+| 暂停 | [调镜和选课](urhox-evidence/360-pause.png) | [调镜和选课](urhox-evidence/390-pause.png) |
+| 复盘 | [通过](urhox-evidence/360-pass.png) · [压线](urhox-evidence/360-fail.png) | [通过](urhox-evidence/390-pass.png) · [压线](urhox-evidence/390-fail.png) |
+
+[1280×720 横屏实机图](urhox-evidence/1280-drive.png)。截图仅重新压缩 PNG，保留原始尺寸。
+
+## 失败与限制
+
+- 原教练模式 `tests/test_logic.lua` 有 4 项失败，涉及急加油后制动、指点、代操作和高速手刹。隔离运行原提交 `67b660e` 也为 38 通过、相同 4 项失败。旧版渲染桩测试 5/5 通过。
+- GitHub 工作区缺少 Maker 本地绑定和引擎类型声明。Maker 托管预览不可用，Lua LSP 报未定义的引擎全局变量等诊断。采用本地运行器直接验证，启动日志仍报告 `themis_x64.dll` 缺失、映射表不可用、未登录存档目录回退。所列运行报告的 Lua、资源、引擎错误汇总均为 0。
+- 角色使用旧立绘和三维座位、身体，近看有接缝。镜框按屏幕适配，镜面用随车相机和近似俯仰补偿。尚无实车光学校准、真人试驾、手机真机多点触控或长时间性能数据。未远程构建或发布。
+
+## 复现
+
+本机安装有 Maker 运行器、配套 Python 以及 `minigame-ui-spec` 静默桌面脚本。在项目根目录执行以下命令，输出放在 `.tmp/urhox/`。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/validate-student.ps1 -Case pass -Width 360 -Height 667
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/validate-student.ps1 -Case fail
+& "$HOME/.taptap-maker/lua-lsp-venv/Scripts/python.exe" -c "from lupa.lua54 import LuaRuntime;LuaRuntime().execute('dofile([[tests/student_practice.lua]])')"
+```

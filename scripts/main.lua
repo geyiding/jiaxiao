@@ -1,5 +1,18 @@
 ---@diagnostic disable: undefined-global
 
+-- Keep the original school simulation available without loading or syncing
+-- its career save while the student prototype is running.
+local STUDENT_MODE = true
+if STUDENT_MODE then
+    local Student = require("student/Game")
+    function Start() Student.start() end
+    function HandleUpdate(_, data) Student.update(data["TimeStep"]:GetFloat()) end
+    function HandleBackground() Student.background() end
+    function HandleForeground() Student.foreground() end
+    function Stop() Student.stop() end
+    return
+end
+
 -- ============================================================================
 -- 驾校教练模拟器 · 完整版（v0.2~v0.5 + 正式美术 + 本地音效 + 双端存档）
 -- 方案文档：docs/GDD.md

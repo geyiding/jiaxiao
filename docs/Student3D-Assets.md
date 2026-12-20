@@ -1,6 +1,8 @@
 # 《别慌，往回打！》旧资产复用清单
 
-盘点基线为 `geyiding/jiaxiao` 的 `main`，提交 `3c07f3a`。原项目 [策划](GDD.md)、`main.lua`、Lua 模块、资源、元数据与旧存档入口均保留。浏览器样片在 [demo-3d](../demo-3d/README.md) 独立运行，直接读原资源，未复制素材包。
+盘点基线为 `geyiding/jiaxiao` 的 `main`，提交 `3c07f3a`。原项目 [策划](GDD.md)、教练模式、资源和旧存档入口均保留。当前 [UrhoX 学员模式](../scripts/student/Game.lua) 从 `main.lua` 启动。
+
+UrhoX 版直接读取 `grandpa_normal/panic`、`nerd_normal/panic` 和 `face_happy/panic` 六张旧图，乘员和对白头像共享素材。沿用 `game/Audio.lua` 的点击、给油、刹车、换挡、鸣笛、通过与失败音效。车内外几何体由 `Mesh.lua`、`Cabin.lua` 和 `Yard.lua` 生成，镜面由 `View.lua` 实时渲染。下表使用数量记录的是[早期浏览器样片](../demo-3d/README.md)的盘点。
 
 ## 实物清点
 
