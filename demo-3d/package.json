@@ -1,0 +1,19 @@
+{
+  "name": "jiaxiao-driving-practice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/drive.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "planck": "1.4.2",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.55.0",
+    "pngjs": "7.0.0"
+  }
+}

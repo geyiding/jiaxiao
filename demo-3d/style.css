@@ -1,0 +1,141 @@
+* {box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:root {font:16px 'Microsoft YaHei','PingFang SC',sans-serif;color:white;--sun:#ffcf43;--night:#172632;--shade:rgba(16,31,42,.86);--edge:clamp(15px,3vh,38px)}
+body {margin:0;overflow:hidden;background:#263744}
+button {display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:none;background:none;padding:0;pointer-events:auto}
+button:focus-visible {outline:3px solid white;outline-offset:2px}
+button:active,.pressed {transform:translateY(2px);filter:brightness(.85)}
+button svg {width:21px;height:21px;stroke-width:2.35}
+[hidden] {display:none!important}
+#road,#ui {position:fixed;inset:0;width:100%;height:100%}
+#road {cursor:grab}
+#road:active {cursor:grabbing}
+#ui {pointer-events:none;background:linear-gradient(transparent 67%,#06131f80)}
+header {position:absolute;top:max(var(--edge),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center}
+nav,#views,#gear,.controls,.row,#motion {display:flex;align-items:center}
+nav {gap:8px}
+nav button,#lessons,#views,#motion,#speech {background:var(--shade);box-shadow:0 2px 12px #06162328,inset 0 0 0 1px #ffffff30;border-radius:8px}
+nav button,#close {width:43px;height:43px}
+#lessons {height:48px;padding-right:13px;gap:13px;font-size:18px;font-weight:700}
+#lessons b {height:100%;width:56px;display:grid;place-items:center;border-radius:8px 0 0 8px;background:var(--sun);color:var(--night);font:italic 900 25px Arial}
+#lessons svg {width:17px;color:#ccd5db}
+#views,#speech {position:absolute;left:50%;transform:translateX(-50%)}
+#views {bottom:calc(var(--edge) + 95px);padding:3px;gap:2px;border-radius:8px}
+#views button {height:36px;width:55px;font-size:14px;border-radius:6px}
+#views button.active,#gear button.active,#proceed {background:var(--sun);color:var(--night);font-weight:bold}
+#speech {width:354px;height:66px;bottom:var(--edge);background:#162733f5;border-left:4px solid var(--sun);display:flex;align-items:center;padding:0 13px 0 83px}
+#portrait {position:absolute;bottom:0;left:0;width:78px;height:78px;object-fit:contain;object-position:bottom;filter:drop-shadow(2px 0 2px #0002)}
+#speaker,#quote {display:block}
+#speaker {color:var(--sun);font-size:13px;margin-bottom:4px}
+#quote {font-size:15px;line-height:1.3}
+.controls,#motion {position:absolute;bottom:max(var(--edge),env(safe-area-inset-bottom));gap:12px}
+.controls button {border-radius:8px;background:linear-gradient(#50616d,#263744);border:1px solid #ffffff66;box-shadow:inset 0 2px 0 #ffffff23,0 4px 0 #0e1922,0 7px 12px #0002}
+.controls button.pressed {box-shadow:inset 0 2px 4px #08182566;transform:translateY(4px)}
+#steering {left:max(var(--edge),env(safe-area-inset-left))}
+#steering button {width:76px;height:72px}
+#steering button svg {width:35px;height:35px;stroke-width:3.2}
+#horn,#align {position:absolute;border-radius:8px;background:var(--shade);box-shadow:inset 0 0 0 1px #ffffff38}
+#horn {bottom:calc(var(--edge) + 89px);left:max(var(--edge),env(safe-area-inset-left));width:44px;height:40px}
+#align {top:calc(max(var(--edge),env(safe-area-inset-top)) + 56px);left:max(var(--edge),env(safe-area-inset-left));padding:8px 11px;gap:6px;font-size:14px}
+#align svg {width:17px;height:17px}
+#pedals {right:max(var(--edge),env(safe-area-inset-right));align-items:end}
+#pedals button {width:72px;height:81px;flex-direction:column;font-size:16px;font-weight:bold;gap:8px}
+#pedals button+button {height:104px;width:65px;color:#23303a;background:linear-gradient(#ffdb65,#ffbd25);box-shadow:inset 0 2px 0 #fff4,0 4px 0 #9b611c}
+#pedals span {height:24px;width:62%;background:repeating-linear-gradient(#0c1a2666 0px 3px,#ffffff18 3px 6px);border-radius:4px}
+#pedals button+button span {height:44px}
+#motion {right:calc(max(var(--edge),env(safe-area-inset-right)) + 168px);height:74px;gap:6px;padding:4px 5px 4px 10px}
+#gear {flex-direction:column;gap:2px}
+#gear button {font:700 17px Arial;width:33px;height:31px;border-radius:5px;color:#b6c5cb}
+#speed {text-align:center;width:51px}
+#speed b {display:block;font:italic 700 26px Arial}
+#speed small {font:12px Arial;color:#a8bdca}
+dialog {width:min(372px,92%);padding:19px;color:#172632;border:0;border-radius:8px;box-shadow:0 18px 45px #0003;background:#f7faf9;max-height:95%;touch-action:pan-y}
+dialog::backdrop {background:#08182777}
+.modalTop,.row {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modalTop {margin-bottom:13px;font-size:21px}
+#close {height:32px;width:32px}
+.row {margin-top:16px}
+.row button,#courses button {padding:12px;flex:1;background:#dfe8eb;border-radius:6px;font-size:15px}
+#courses {display:flex;flex-direction:column;gap:9px}
+#courses button {justify-content:space-between}
+#courses button.selected {background:#ffe49b}
+#coachSetting {display:flex;align-items:center;justify-content:space-between;border-top:1px solid #cedbdc;padding:10px 0 14px;font-size:15px;cursor:pointer}
+#guidance {width:21px;height:21px;accent-color:#276859;cursor:pointer}
+#heightSetting,#heightSetting div {display:flex;align-items:center;justify-content:space-between}
+#heightSetting {font-size:15px;margin-bottom:14px}
+#heightSetting div {border-radius:6px;background:#dee8e9;padding:3px}
+#heightSetting button {width:45px;height:32px;border-radius:4px}
+#heightSetting button[aria-pressed=true] {background:#fff;box-shadow:0 1px 3px #182a3633}
+#align:disabled {opacity:.48;cursor:default}
+#map {width:100%;border-radius:6px;display:block}
+p {margin:12px 0 0;line-height:1.45;font-size:15px}
+#metric {color:#485d68;font-size:14px;display:flex;flex-wrap:wrap;gap:2px 14px}
+#metric span {white-space:nowrap}
+#error {position:fixed;inset:40% 12% auto;background:#253541;padding:20px}
+@media(hover:hover){button:hover {filter:brightness(1.12)}}
+@media(max-width:990px){
+  #motion {right:var(--edge);bottom:calc(var(--edge) + 118px);height:42px;padding:4px 5px}
+  #gear {flex-direction:row}
+  #speed b {display:inline;font-size:19px}
+  #speed small {display:none}
+  #steering button {width:60px;height:63px}
+  #pedals button {width:62px}
+  #speech {width:314px;height:70px;padding-left:68px}
+  #portrait {width:65px;height:69px}
+  #quote {font-size:14px}
+}
+@media(max-width:680px){
+  :root {--edge:12px}
+  #lessons {height:39px;font-size:15px;gap:9px;padding-right:8px}
+  #lessons b {font-size:19px;width:41px}
+  nav {gap:6px}
+  nav button {width:37px;height:37px}
+  #speech {bottom:calc(159px + var(--edge));width:min(94%,340px);height:65px}
+  #views {bottom:calc(105px + var(--edge))}
+  #motion {bottom:calc(12px + var(--edge));right:auto;left:50%;transform:translateX(-50%);flex-direction:column;height:75px;justify-content:center}
+  #gear button {width:37px;height:37px}
+  .controls {gap:6px}
+  #steering button {width:53px;height:65px}
+  #pedals button,#pedals button+button {width:50px;font-size:14px;height:65px}
+  #pedals button+button {height:83px}
+  #pedals button+button span {height:35px}
+  #horn {bottom:calc(72px + var(--edge));height:33px;width:46px}
+  #horn svg {width:17px}
+  #views button {width:46px}
+  #align {top:calc(max(var(--edge),env(safe-area-inset-top)) + 45px)}
+}
+@media(max-width:344px) and (orientation:portrait) {
+  #steering button,#pedals button,#pedals button+button {width:44px}
+  #gear button {width:33px}
+  #speech {padding-left:61px}
+  #portrait {width:59px}
+}
+@media(max-height:510px) and (orientation:landscape) {
+  :root {--edge:10px}
+  dialog {padding:13px}
+  .modalTop {margin-bottom:8px;font-size:19px}
+  #heightSetting {margin-bottom:9px}
+  #coachSetting {padding:7px 0}
+  #courses {gap:6px}
+  #courses button {padding:10px}
+  dialog:has(#recap:not([hidden])) {width:min(520px,94%)}
+  #recap {display:grid;grid-template-columns:1.15fr 1fr;gap:6px 15px;align-items:center}
+  #recap p {margin:0}
+  #map {grid-row:1/3}
+  #reason {align-self:end}
+  #metric {align-self:start}
+  .row {margin-top:12px}
+  #lessons {height:36px;font-size:14px}
+  #lessons b {width:39px;font-size:18px}
+  nav button {width:36px;height:36px}
+  #speech {bottom:var(--edge);height:52px;width:300px;padding-left:57px}
+  #portrait {width:55px;height:60px}
+  #quote {font-size:13px}
+  #speaker {font-size:12px;margin-bottom:1px}
+  #views {bottom:calc(var(--edge) + 57px)}
+  #views button {width:47px;height:30px;font-size:13px}
+  #pedals button,#pedals button+button,#steering button {width:49px;height:58px;font-size:13px}
+  #pedals span,#pedals button+button span {height:19px}
+  #motion {right:var(--edge);bottom:calc(var(--edge) + 65px);transform:none;left:auto;height:39px;flex-direction:row}
+  .controls {gap:6px}
+  #horn {bottom:calc(var(--edge) + 65px);height:36px}
+}

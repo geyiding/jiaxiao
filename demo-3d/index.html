@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>别慌，往回打！ | 向阳驾校</title>
+  <link rel="icon" href="/assets/image/icon/icon_tea.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/","planck":"./node_modules/planck/dist/planck.mjs"}}
+  </script>
+  <script src="./node_modules/lucide/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <canvas id="road" aria-label="训练车驾驶座"></canvas>
+  <main id="ui">
+    <header>
+      <button id="lessons" aria-label="选择训练项目" title="选择训练项目">
+        <b id="number">01</b><span id="topic">直退入库</span><i data-lucide="chevron-down"></i>
+      </button>
+      <nav>
+        <button id="sound" aria-label="静音" title="静音"><i data-lucide="volume-2"></i></button>
+        <button id="reset" aria-label="重新练习" title="重新练习"><i data-lucide="rotate-ccw"></i></button>
+        <button id="pause" aria-label="暂停" title="暂停"><i data-lucide="pause"></i></button>
+      </nav>
+    </header>
+    <button id="align" hidden title="恢复镜面角度" aria-label="恢复镜面角度"><i data-lucide="focus"></i>复位</button>
+    <div id="views" role="group" aria-label="视线">
+      <button data-look="left">左镜</button>
+      <button data-look="middle">内镜</button>
+      <button data-look="front" title="回正视线" aria-label="回正视线"><i data-lucide="scan-eye"></i></button>
+      <button data-look="right">右镜</button>
+      <button data-look="coach">副驾</button>
+      <button data-look="rear">回头</button>
+    </div>
+    <div id="speech" role="status">
+      <img id="portrait" src="/assets/image/students/grandpa_normal.png" alt="">
+      <div><strong id="speaker">张教练</strong><span id="quote"></span></div>
+    </div>
+    <div id="steering" class="controls">
+      <button data-key="a" aria-label="向左转" title="向左转"><i data-lucide="chevron-left"></i></button>
+      <button data-key="d" aria-label="向右转" title="向右转"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <button id="horn" title="鸣笛" aria-label="鸣笛"><i data-lucide="megaphone"></i></button>
+    <div id="motion">
+      <div id="speed"><b>0.0</b><small>km/h</small></div>
+      <div id="gear"><button data-gear="-1" title="倒挡">R</button><button data-gear="1" title="前进挡">D</button></div>
+    </div>
+    <div id="pedals" class="controls">
+      <button data-key="s"><span></span>刹车</button>
+      <button data-key="w"><span></span>油门</button>
+    </div>
+  </main>
+  <dialog id="menu">
+    <div class="modalTop"><b id="title"></b><button id="close" aria-label="关闭" title="关闭"><i data-lucide="x"></i></button></div>
+    <label id="coachSetting">教练点位口令<input type="checkbox" id="guidance" checked></label>
+    <div id="heightSetting">座椅高度
+      <div role="group" aria-label="座椅高度">
+        <button data-height="-1">低</button><button data-height="0">中</button><button data-height="1">高</button>
+      </div>
+    </div>
+    <div id="courses" hidden></div>
+    <section id="recap" hidden>
+      <canvas id="map" width="616" height="336"></canvas>
+      <p id="reason"></p>
+      <p id="metric"></p>
+    </section>
+    <div class="row"><button id="again">重新练习</button><button id="proceed">继续练车</button></div>
+  </dialog>
+  <p id="error" hidden>驾驶舱加载失败，请使用支持 WebGL 2 的浏览器。</p>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
