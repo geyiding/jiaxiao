@@ -11,11 +11,12 @@ View.__index=View
 -- Choosing a mirror turns the head toward it and zooms in on the glass.
 local function mirror(scene,car,eyes,side)
     local middle=side==0
-    -- Housings sit on the front corners of the car, clear of the A-pillars in
-    -- the straight-ahead view; the glass faces back toward the driver.
-    local px,py,pz=middle and -.026 or side*1.02,middle and 1.37 or 1.12,middle and 2.113 or 2.55
+    -- Door mirrors at the base of the A-pillars, outside the body side, glass
+    -- facing back toward the driver. In the straight-ahead view they show at
+    -- the lower corners of the windshield like a real car.
+    local px,py,pz=middle and -.026 or side*.99,middle and 1.37 or 1.02,middle and 2.113 or 2.28
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.02,middle and 1.37 or 1.13,middle and 2.103 or 2.44)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*.99,middle and 1.37 or 1.05,middle and 2.103 or 2.24)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -36,8 +37,8 @@ local function mirror(scene,car,eyes,side)
         -- Stalk up to the headliner.
         b:box(0,.46,.03,.07,.6,.05,0x1d2830)
     else
-        -- Arm from the housing in toward the door.
-        b:box(-side*.11,-.035,.01,.26,.055,.07,0x111b23)
+        -- Arm from the housing in to the door.
+        b:box(-side*.13,-.03,.01,.28,.05,.06,0x111b23)
     end
     b:finish()
     local glass=Mesh.panel(frame,0,0,0,1,ratio,tex,true,1)
