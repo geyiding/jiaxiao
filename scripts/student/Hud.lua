@@ -388,8 +388,6 @@ function Hud:Render(v)
         self:driving(v,w,h)
     end
     nvgRestore(v)
-    if videoImage and videoContext then pcall(nvgDeleteVideo,videoContext,videoImage) end
-    videoImage,videoContext=nil,nil
 end
 
 return Hud
