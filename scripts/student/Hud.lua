@@ -187,9 +187,11 @@ function Hud:speech(v,w,h,row)
     end
     local who,words=app.g:advice(app.prefs.cues)
     if not who then return end
-    local arr = portraits[who]
-    local portraitSet=portraits[who] or portraits["张教练"]
     local portraitIndex=1
+    if app.g.alert>0 then portraitIndex=2 end
+    local portraitSet=portraits[who]
+    if not portraitSet then portraitSet=portraits["张教练"] end
+    local portrait=portraitSet[portraitIndex]
     local x,y=0,0
     if app.mode==0 and app.view.coach then
         local p=app.view.coach
@@ -220,8 +222,7 @@ function Hud:speech(v,w,h,row)
         local whoSize=12.0
         local whoX=math.floor(x+65)
         local whoY=math.floor(y+18)
-        local labelX=whoX
-        local labelY=whoY
+        local labelX,labelY=whoX,whoY
         label(v,labelX,labelY,who,whoSize,{125,82,47},true)
         local messageSize=math.floor(math.min(13,(width-70)/math.max(1,utf8.len(words))))
         local msgX=math.floor(x+65)
