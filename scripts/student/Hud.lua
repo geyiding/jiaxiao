@@ -192,7 +192,7 @@ function Hud:speech(v,w,h,row)
     local portraitIndex=1
     if app.g.alert>0 then portraitIndex=2 end
     local portrait=portraitSet[portraitIndex]
-    local x,y
+    local x,y=0,0
     if app.mode==0 and app.view.coach then
         local p=app.view.coach
         x,y=p.x/self.unit,p.y/self.unit
