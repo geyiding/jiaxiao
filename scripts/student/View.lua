@@ -197,8 +197,6 @@ end
 function View:dispose()
     renderer:SetViewport(0,nil)
     self.feed.renderSurface:SetNumViewports(0)
-    self.feed.renderSurface:Release()
-    self.feed:Release()
     for _,m in ipairs(self.mirrors) do m.tex.renderSurface:SetNumViewports(0) end
     self.scene:Dispose()
 end
