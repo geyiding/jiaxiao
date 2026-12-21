@@ -153,7 +153,10 @@ function Hud:driving(v,w,h)
     local bottom=h-18
     if app.mode<4 then
         for i,m in ipairs(app.view.mirrors) do
-            if app.mode==0 or app.mode==i then
+            -- Tappable mirrors: the ones physically in view in landscape; on
+            -- narrow portrait screens the outer mirrors are off the windshield
+            -- or hidden by the A-pillar, so the view bar is the reliable way.
+            if m.visible and (app.mode==0 or app.mode==i) then
                 self:zone("view"..i,(m.x-m.w/2)/self.unit,(m.y-m.h/2)/self.unit,m.w/self.unit,m.h/self.unit)
             end
         end

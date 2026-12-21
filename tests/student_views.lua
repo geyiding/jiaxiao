@@ -5,9 +5,15 @@ local function switch(id)
     app.action("view"..id)
     V.assert(app.mode==id,"View "..id)
 end
+-- Mirrors are real car parts now: housings and glass stay enabled always.
+-- Focusing a mirror turns the head and zooms; it never hides other mirrors.
 local function checkGlass(id)
     for i,m in ipairs(app.view.mirrors) do
-        V.assert(m.glass.enabled==(id==i) and m.frame.enabled==m.glass.enabled,"Glass and housing "..i)
+        V.assert(m.glass.enabled and m.frame.enabled,"Glass and housing "..i)
+    end
+    V.assert(app.mode==id,"View mode "..id)
+    if id>=1 and id<=3 then
+        V.assert(app.view.camera.fov<60,"Zoomed toward mirror "..id)
     end
 end
 V.atFrame(5,function() switch(2) end)
