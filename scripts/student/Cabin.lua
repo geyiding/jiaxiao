@@ -155,7 +155,7 @@ function Cabin.create(car)
     local rim,hands=wheel(car)
     local needles,gear=cluster(car)
     local people={
-        passenger(car,.41,1.234,1.398,.451,"students/grandpa_normal","students/grandpa_panic",79,0x9b6448,1),
+        passenger(car,.41,1.234,.78,.451,"students/grandpa_normal","students/grandpa_panic",-48,0x9b6448,1),
         passenger(car,-.285,1.212,.47,.342,"auntie/face_happy","auntie/face_panic",180,0xd43f41,3),
         passenger(car,.275,1.209,.475,.341,"students/nerd_normal","students/nerd_panic",180,0x39608c,3),
     }
