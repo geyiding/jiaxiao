@@ -32,6 +32,8 @@ local function rect(v,x,y,w,h,c,r)
     nvgFill(v)
 end
 local function label(v,x,y,str,size,c,left)
+    x=math.floor(x)
+    y=math.floor(y)
     Art.TextPlain(v,x,y,str,size,c or white,1,left and (NVG_ALIGN_LEFT+NVG_ALIGN_MIDDLE) or nil)
 end
 local function line(v,x,y,a,b,c,t)
@@ -189,8 +191,7 @@ function Hud:speech(v,w,h,row)
     if not who then return end
     local portraitIndex=1
     if app.g.alert>0 then portraitIndex=2 end
-    local portraitSet=portraits[who]
-    if not portraitSet then portraitSet=portraits["张教练"] end
+    local portraitSet=portraits[who] or portraits["张教练"]
     local portrait=portraitSet[portraitIndex]
     local x,y=0,0
     if app.mode==0 and app.view.coach then
@@ -199,7 +200,7 @@ function Hud:speech(v,w,h,row)
         local width=min(w-24,250)
         x=min(w-width-8,max(8,x-width*.5))
         y=max(64,min(row-80,y-48))
-        local size=min(40,max(25,38/self.unit))
+        local _unusedSize=math.min(40,max(25,38/self.unit))
         nvgSave(v)
         nvgTranslate(v,x,y)
         nvgRotate(v,-.09)
@@ -219,21 +220,17 @@ function Hud:speech(v,w,h,row)
         x,y=(w-width)*.5,row-74
         rect(v,x,y,width,62,{248,248,244,248},9)
         Assets.DrawSprite(v,"image/"..portrait..".png",x+6,y+4,52,52)
-        local whoSize=12.0
         local whoX=math.floor(x+65)
         local whoY=math.floor(y+18)
-        local labelX,labelY=whoX,whoY
-        label(v,labelX,labelY,who,whoSize,{125,82,47},true)
-        local messageSize=math.floor(math.min(13,(width-70)/math.max(1,utf8.len(words))))
-        local msgX=math.floor(x+65)
-        local msgY=math.floor(y+41)
-        local textX=msgX
-        local textY=msgY
-        label(v,textX,textY,words,messageSize,{33,43,48},true)
+        local whoFont=12
+        label(v,whoX,whoY,who,whoFont,{125,82,47},true)
+        local message=words
+        local messageSize=13
+        label(v,x+65,y+41,message,messageSize,{33,43,48},true)
     end
 end
 
-function Hud:console(v,w,h,row)
+function Hud:console(v,w,h,_row)
     local p=self.game.view.screen
     if not p or not p.x or p.width<25 then return end
     local unit=self.unit
