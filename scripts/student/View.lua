@@ -63,6 +63,7 @@ function View.new()
     -- 车尾摄像头只拍场地和车身外侧，避免中控屏递归反射。
     local rear=Mesh.node(self.car,"Parking camera",0,.88,-.96)
     rear.rotation=Quaternion(31,180,0)
+    self.rear=rear
     local cam=rear:CreateComponent("Camera")
     cam.nearClip,cam.farClip,cam.viewMask,cam.fov=.04,60,4,66
     local feed=Texture2D()
@@ -184,11 +185,9 @@ function View:update(g,mode,prefs,map)
     self.car.position=Vector3(g.x,0,-g.z)
     self.car.rotation=Quaternion(0,-math.deg(g.yaw),0)
     self.updateCabin(g,mode)
-    local live=mode==0 and not map
-    if live~=self.live then
-        self.feed.renderSurface.updateMode=live and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
-        self.live=live
-    end
+    self.rear.position=map and Vector3(0,6,-1.4) or Vector3(0,.88,-.96)
+    self.rear.rotation=map and Quaternion(68,180,0) or Quaternion(31,180,0)
+    self.feed.renderSurface.updateMode=mode==0 and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
     if self.mode~=mode or self.width~=graphics.width or self.height~=graphics.height then
         self:layout(mode,prefs)
     end

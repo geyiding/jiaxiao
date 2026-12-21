@@ -77,7 +77,7 @@ function Game.action(id)
     elseif id=="screen" and Game.mode==0 then
         Game.map=not Game.map
         Game.view:update(g,Game.mode,Game.prefs,Game.map)
-        if Game.view.feed.renderSurface then Game.view.feed.renderSurface:QueueUpdate() end
+        Game.view.feed.renderSurface:QueueUpdate()
     elseif id=="shift" then
         local changed=g:shift()
         if changed then Game.map=g.gear>0 end

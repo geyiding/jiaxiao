@@ -188,10 +188,8 @@ function Hud:speech(v,w,h,row)
     local who,words=app.g:advice(app.prefs.cues)
     if not who then return end
     local arr = portraits[who]
-    local portraitSet=arr or portraits["张教练"]
+    local portraitSet=portraits[who] or portraits["张教练"]
     local portraitIndex=1
-    if app.g.alert>0 then portraitIndex=2 end
-    local portrait=portraitSet[portraitIndex]
     local x,y=0,0
     if app.mode==0 and app.view.coach then
         local p=app.view.coach
@@ -219,9 +217,18 @@ function Hud:speech(v,w,h,row)
         x,y=(w-width)*.5,row-74
         rect(v,x,y,width,62,{248,248,244,248},9)
         Assets.DrawSprite(v,"image/"..portrait..".png",x+6,y+4,52,52)
-        label(v,x+65,y+18,who,12,{125,82,47},true)
+        local whoSize=12.0
+        local whoX=math.floor(x+65)
+        local whoY=math.floor(y+18)
+        local labelX=whoX
+        local labelY=whoY
+        label(v,labelX,labelY,who,whoSize,{125,82,47},true)
         local messageSize=math.floor(math.min(13,(width-70)/math.max(1,utf8.len(words))))
-        label(v,x+65,y+41,words,messageSize,{33,43,48},true)
+        local msgX=math.floor(x+65)
+        local msgY=math.floor(y+41)
+        local textX=msgX
+        local textY=msgY
+        label(v,textX,textY,words,messageSize,{33,43,48},true)
     end
 end
 
