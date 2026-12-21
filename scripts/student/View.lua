@@ -11,9 +11,9 @@ View.__index=View
 -- Choosing a mirror turns the head toward it and zooms in on the glass.
 local function mirror(scene,car,eyes,side)
     local middle=side==0
-    local px,py,pz=middle and -.026 or side*1.016,middle and 1.37 or 1.054,middle and 2.113 or 2.075
-    local width=middle and .337 or .276
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.01,middle and 1.37 or 1.065,middle and 2.103 or 2.076)
+    local px,py,pz=middle and -.026 or side*1.0,middle and 1.37 or 1.06,middle and 2.113 or 2.24
+    local width=middle and .32 or .25
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*0.995,middle and 1.37 or 1.06,middle and 2.103 or 2.29)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -35,7 +35,7 @@ local function mirror(scene,car,eyes,side)
         b:box(0,.46,.03,.07,.6,.05,0x1d2830)
     else
         -- Arm from the housing in toward the door.
-        b:box(side>0 and -.66 or .66,-.02,.01,.45,.06,.075,0x111b23)
+        b:box(-side*.11,-.035,.01,.26,.055,.07,0x111b23)
     end
     b:finish()
     local glass=Mesh.panel(frame,0,0,0,1,ratio,tex,true,1)
@@ -81,7 +81,7 @@ function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
     local aspect=w/h
-    local fov=math.max(64,math.min(104,104-(aspect-.47)*39))
+    local fov=math.max(72,math.min(104,104-(aspect-.47)*39))
     local shift=prefs.seat*.025
     local eyePos=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
     self.eyes.position=eyePos
