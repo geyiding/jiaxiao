@@ -11,15 +11,12 @@ View.__index=View
 -- Choosing a mirror turns the head toward it and zooms in on the glass.
 local function mirror(scene,car,eyes,side)
     local middle=side==0
-    -- Door mirrors at the base of the A-pillars, outside the body side, glass
-    -- facing back toward the driver. In the straight-ahead view they show at
-    -- the lower corners of the windshield like a real car.
-    -- Outside mirrors sit at the front corners of the body, just ahead of the
-    -- A-pillars, glass facing back toward the driver (seen through the
-    -- windshield corners like a real car).
-    local px,py,pz=middle and -.026 or side*.92,middle and 1.37 or 1.05,middle and 2.113 or 2.55
+    -- Outside mirrors sit on the front corners of the body, inside the
+    -- A-pillar sight lines from the driver's eye, glass facing back toward
+    -- the driver (car local +Z is forward; body half-width .87 m).
+    local px,py,pz=middle and -.026 or side*.94,middle and 1.37 or 1.02,middle and 2.113 or 2.42
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*.92,middle and 1.37 or 1.07,middle and 2.103 or 2.48)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*.94,middle and 1.37 or 1.04,middle and 2.103 or 2.45)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -103,7 +100,7 @@ function View:layout(mode,prefs)
         local frac=focus.middle and (aspect>=1 and .62 or .86) or (aspect>=1 and .58 or .86)
         local tanH=math.tan(halfW)/frac
         local tanV=math.max(.05,tanH/aspect)
-        fov=math.max(20,math.min(110,math.deg(2*math.atan(tanV))))
+        fov=math.max(6,math.min(110,math.deg(2*math.atan(tanV))))
     elseif mode==4 then
         fov=aspect<1 and 88 or 58
         yaw,pitch=89,5
