@@ -15,7 +15,7 @@ local function mirror(scene,car,eyes,side)
     -- A-pillar sight lines from the driver's eye, glass facing back toward
     -- the driver (car local +Z is forward; body half-width .87 m).
     local px,py,pz=middle and 0 or side*1.04,middle and 1.447 or 1.064,middle and 2.113 or 2.145
-    local width=middle and .339 or .228
+    local width=middle and .265 or .218
     local node=Mesh.node(car,"Mirror camera",middle and 0 or side*1.0,middle and 1.37 or 1.07,middle and 2.103 or 2.07)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
@@ -98,7 +98,7 @@ function View:layout(mode,prefs)
     local fov=80
     local shift=prefs.seat*.025
     -- 前视和三面镜子共用车身中线；转头看乘客时才回到驾驶座。
-    local eyePos=Vector3(mode==5 and -.152 or mode==4 and -.38 or 0,1.235+shift+(mode==5 and .062 or 0),mode>=4 and 1.4 or 1.30)
+    local eyePos=Vector3(mode==5 and -.152 or mode==4 and -.38 or 0,1.29+shift+(mode==5 and .062 or 0),mode>=4 and 1.4 or 1.30)
     self.eyes.position=eyePos
     local focus=self.mirrors[mode]
     local yaw,pitch
@@ -120,7 +120,7 @@ function View:layout(mode,prefs)
         fov=aspect<1 and 105 or 68
         yaw,pitch=171,6
     else
-        yaw,pitch=0,11
+        yaw,pitch=0,14
         -- 固定横向取景范围，预留镜壳边距；超宽屏留出仪表台高度。
         fov=math.deg(2*math.atan(math.max(.694,1.61/aspect)))
     end

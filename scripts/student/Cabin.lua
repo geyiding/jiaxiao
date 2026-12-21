@@ -1,6 +1,6 @@
 local Mesh=require("student/Mesh")
 local Cabin={
-    screen=Vector3(0,.928,1.862),screenWidth=.414,
+    screen=Vector3(.44,.928,1.862),screenWidth=.54,
     coach=Vector3(.415,.93,1.652),
 }
 local black,leather,trim,linen=0x15212c,0x354755,0xa6bdc4,0xdad5c6
@@ -17,8 +17,8 @@ local function interior(car)
         b:box(s*.839,.637,1.22,.068,.58,2.54,leather)
         b:box(s*.835,.909,1.21,.071,.065,2.53,black)
         b:box(s*.811,.793,1.27,.03,.022,1.97,trim)
-        b:box(s*.815,1.255,2.175,.111,.88,.117,black,0,-.586)
-        b:box(s*.81,1.262,2.136,.096,.85,.093,linen,0,-.586)
+        b:box(s*.815,1.255,2.175,.062,.70,.117,black,0,-.586)
+        b:box(s*.81,1.262,2.136,.052,.66,.093,linen,0,-.586)
         b:box(s*.818,1.275,.945,.072,.75,.131,linen)
         b:box(s*.79,1.26,.12,.134,.73,.27,linen,0,.35)
         b:box(s*.394,.775,1.119,.585,.707,.166,leather,0,-.16)

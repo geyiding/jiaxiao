@@ -235,19 +235,20 @@ function Hud:console(v,w,h,_row)
     if not p or not p.x or p.width<25 then return end
     local unit=self.unit
     local x,y,width=p.x/unit,p.y/unit,p.width/unit
-    width=min(width,w*.45)
+    width=min(width,w*.43)
     x,y=x-width*.5,y-12
     local boxX=min(w-width-5,max(5,x))
     local boxY=max(5,min(h-58,y))
-    local r={x=boxX,y=boxY,w=width,h=math.min(46,width*.49)}
+    local r={x=boxX,y=boxY,w=width,h=math.min(66,width*.54)}
     self.consoleRect=r
+    local reverse=self.game.g.gear<0 and not self.game.map
     local feed=self.game.view.feed
-    if not videoImage then
+    if reverse and not videoImage then
         local ok,image=pcall(nvgCreateVideo,v,feed)
         if ok and image and image~=0 then videoImage,videoContext=image,v end
     end
-    rect(v,r.x-3,r.y-3,r.w+6,r.h+6,ink,5)
-    if videoImage then
+    rect(v,r.x-4,r.y-4,r.w+8,r.h+8,ink,7)
+    if reverse and videoImage then
         nvgSave(v)
         nvgIntersectScissor(v,r.x,r.y,r.w,r.h)
         nvgBeginPath(v)
@@ -256,20 +257,44 @@ function Hud:console(v,w,h,_row)
         nvgFill(v)
         nvgRestore(v)
     else
-        rect(v,r.x,r.y,r.w,r.h,{10,27,37},3)
-        label(v,r.x+r.w*.5,r.y+r.h*.52,"倒车影像",13,mint)
+        rect(v,r.x,r.y,r.w,r.h,{221,232,220},3)
+        for i=1,4 do
+            line(v,r.x+r.w*.08,r.y+r.h*(.16+i*.18),r.x+r.w*.92,r.y+r.h*(.16+i*.18),{183,202,191},1)
+        end
+        for i=1,3 do
+            line(v,r.x+r.w*(.16+i*.22),r.y+5,r.x+r.w*(.16+i*.22),r.y+r.h-5,{183,202,191},1)
+        end
+        line(v,r.x+r.w*.15,r.y+r.h*.75,r.x+r.w*.34,r.y+r.h*.56,{58,141,130},4)
+        line(v,r.x+r.w*.34,r.y+r.h*.56,r.x+r.w*.55,r.y+r.h*.62,{58,141,130},4)
+        line(v,r.x+r.w*.55,r.y+r.h*.62,r.x+r.w*.78,r.y+r.h*.30,{58,141,130},4)
+        rect(v,r.x+r.w*.50,r.y+r.h*.52,9,9,gold,5)
+        label(v,r.x+12,r.y+13,"练习场导航",10,{35,66,61},true)
     end
     local map=self.game.map
-    rect(v,r.x+4,r.y+3,math.min(r.w-8,76),15,{7,16,22,220},4)
-    label(v,r.x+9,r.y+11,map and "俯视泊车" or "实时倒车",9,mint,true)
+    rect(v,r.x+5,r.y+5,74,18,{10,29,36,220},4)
+    label(v,r.x+12,r.y+14,reverse and "倒车影像" or (map and "俯视泊车" or "练习场地图"),9,mint,true)
     self:zone("screen",r.x,r.y,r.w,r.h)
-    self:button(v,"screen",r.x,r.y,r.w,r.h,"",false)
-    -- center reticle, trajectory and bumper clearance live entirely in game code.
     local cx,cy=r.x+r.w*.5,r.y+r.h*.58
-    line(v,cx-r.w*.09,cy,cx-r.w*.045,cy,{196,255,119},1)
-    line(v,cx+r.w*.045,cy,cx+r.w*.09,cy,{196,255,119},1)
-    local clearance=min(1,max(0,(self.game.g.info.depth or 0)/2.8))
-    rect(v,cx-r.w*.42,r.y+r.h-5,r.w*.84*clearance,2,clearance<.15 and coral or mint,1)
+    if reverse then
+        line(v,cx-r.w*.09,cy,cx-r.w*.045,cy,{196,255,119},1)
+        line(v,cx+r.w*.045,cy,cx+r.w*.09,cy,{196,255,119},1)
+        local clearance=min(1,max(0,(self.game.g.info.depth or 0)/2.8))
+        rect(v,cx-r.w*.42,r.y+r.h-5,r.w*.84*clearance,2,clearance<.15 and coral or mint,1)
+    end
+end
+
+function Hud:viewTabs(v,w,h)
+    local width=min(300,w*.34)
+    local x=w-width-12
+    local y=12
+    rect(v,x,y,width,30,{18,32,42,220},7)
+    for i,name in ipairs(views) do
+        local id=viewIds[i]
+        local cell=width/6
+        if id==self.game.mode then rect(v,x+(i-1)*cell+2,y+3,cell-4,24,gold,4) end
+        label(v,x+(i-.5)*cell,y+15,name,10,id==self.game.mode and ink or white)
+        self:zone("view"..id,x+(i-1)*cell,y,cell,30)
+    end
 end
 
 function Hud:driving(v,w,h)
@@ -279,9 +304,6 @@ function Hud:driving(v,w,h)
     local bottom=h-18
     if app.mode<4 then
         for i,m in ipairs(app.view.mirrors) do
-            -- Tappable mirrors: the ones physically in view in landscape; on
-            -- narrow portrait screens the outer mirrors are off the windshield
-            -- or hidden by the A-pillar, so the view bar is the reliable way.
             if m.visible and (app.mode==0 or app.mode==i) then
                 self:zone("view"..i,(m.x-m.w/2)/self.unit,(m.y-m.h/2)/self.unit,m.w/self.unit,m.h/self.unit)
             end
@@ -307,15 +329,12 @@ function Hud:driving(v,w,h)
     local row=wide and bottom-44 or bottom-135
     if app.mode==0 then self:console(v,w,h,row) end
     self:speech(v,w,h,row)
-    rect(v,cx-width/2,row,width,44,ink)
-    for i,name in ipairs(views) do
-        local id=viewIds[i]
-        local x=cx-width/2+(i-1)*width/6
-        local selected=id==app.mode
-        if selected then rect(v,x+3,row+4,width/6-6,36,gold,5) end
-        label(v,x+width/12,row+22,name,14,selected and ink or white)
-        self:zone("view"..id,x,row,width/6,44)
+    if app.mode~=0 then self:viewTabs(v,w,h) end
+    if app.mode~=0 then
+        self:button(v,"view0",12,61,76,42,"看前方",false)
     end
+    rect(v,cx-width/2,row,width,44,ink)
+    label(v,cx,row+22,"看前方 / 左右镜 / 副驾",12,grey)
 
     local keyWidth=wide and 72 or min(60,(w-112)/4)
     for i,id in ipairs({"left","right"}) do
