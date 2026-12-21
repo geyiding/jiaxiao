@@ -67,7 +67,8 @@ local jokes = {
 }
 function Practice:honk()
     if self.result or self.time-self.lastHorn < .7 then return false end
-    local joke = jokes[self.honks%#jokes+1]
+    local jokeIndex=self.honks%#jokes+1
+    local joke=jokes[jokeIndex]
     self.lastHorn, self.honks = self.time, self.honks+1
     self:say(joke[1],joke[2],true)
     return true
