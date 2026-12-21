@@ -6,9 +6,14 @@ View.__index=View
 
 -- Mask 1 is visible from the driver's seat, 2 through the interior mirror,
 -- 4 through the outside mirrors. A reflection never renders its own glass.
+-- Mirrors are real car parts: housings and glass sit on the body at their
+-- physical positions and are seen through the windshield/side windows.
+-- Choosing a mirror turns the head toward it and zooms in on the glass.
 local function mirror(scene,car,eyes,side)
     local middle=side==0
-    local node=Mesh.node(car,"Mirror camera",side*1.035,middle and 1.4 or 1.031,middle and 2.072 or 2.018)
+    local px,py,pz=middle and -.026 or side*1.016,middle and 1.37 or 1.054,middle and 2.113 or 2.075
+    local width=middle and .337 or .276
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.01,middle and 1.37 or 1.065,middle and 2.103 or 2.076)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -20,15 +25,23 @@ local function mirror(scene,car,eyes,side)
     assert(tex:SetSize(w,h,Graphics:GetRGBAFormat(),TEXTURE_RENDERTARGET))
     tex.renderSurface:SetViewport(0,Viewport(scene,camera))
     tex.renderSurface.updateMode=SURFACE_UPDATEALWAYS
-    local frame=Mesh.node(eyes,"Mirror housing")
+    local frame=Mesh.node(car,"Mirror housing",px,py,pz)
     local b=Mesh.batch(frame,1)
     local ratio=h/w
     b:box(0,0,.021,1.053,ratio+.065,.033,0x111b23)
     b:box(0,0,.003,1.022,ratio+.02,.005,0x647783)
-    if middle then b:box(0,.366,.037,.072,.399,.05,0x1d2830) end
+    if middle then
+        -- Stalk up to the headliner.
+        b:box(0,.46,.03,.07,.6,.05,0x1d2830)
+    else
+        -- Arm from the housing in toward the door.
+        b:box(side>0 and -.66 or .66,-.02,.01,.45,.06,.075,0x111b23)
+    end
     b:finish()
     local glass=Mesh.panel(frame,0,0,0,1,ratio,tex,true,1)
-    return {node=node,frame=frame,glass=glass,tex=tex,ratio=ratio}
+    frame:SetScale(width)
+    return {node=node,frame=frame,glass=glass,tex=tex,ratio=ratio,
+        pos=Vector3(px,py,pz),width=width,height=width*ratio,middle=middle,visible=false}
 end
 
 function View.new()
@@ -55,44 +68,92 @@ function View.new()
     return self
 end
 
+-- Project a car-local offset from the eye; returns screen fractions or nil.
+local function project(d,fwd,right,up,tanV,aspect)
+    local zc=d:DotProduct(fwd)
+    if zc<=.05 then return nil end
+    local xc=d:DotProduct(right)
+    local yc=d:DotProduct(up)
+    return .5+(xc/zc)/(tanV*aspect)*.5,.5-(yc/zc)/tanV*.5
+end
+
 function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
     local aspect=w/h
     local fov=math.max(64,math.min(104,104-(aspect-.47)*39))
-    if mode==4 then fov=aspect<1 and 88 or 58 end
-    if mode==5 then fov=aspect<1 and 105 or 68 end
-    self.camera.fov=fov
     local shift=prefs.seat*.025
-    self.eyes.position=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
-    local yaw=({-42,20,48,89,171})[mode] or 0
-    local pitch=({9,-8,9,5,6})[mode] or 10
+    local eyePos=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
+    self.eyes.position=eyePos
+    local focus=self.mirrors[mode]
+    local yaw,pitch
+    if focus then
+        -- Turn the head to look straight at the chosen mirror and zoom in.
+        local d=focus.pos-eyePos
+        local len=math.sqrt(d.x*d.x+d.y*d.y+d.z*d.z)
+        yaw=math.deg(math.atan(d.x,d.z))
+        pitch=-math.deg(math.asin(d.y/len))
+        local halfW=math.atan(focus.width*.5/len)
+        local frac=focus.middle and (aspect>=1 and .62 or .86) or (aspect>=1 and .58 or .86)
+        local tanH=math.tan(halfW)/frac
+        local tanV=math.max(.05,tanH/aspect)
+        fov=math.max(20,math.min(110,math.deg(2*math.atan(tanV))))
+    elseif mode==4 then
+        fov=aspect<1 and 88 or 58
+        yaw,pitch=89,5
+    elseif mode==5 then
+        fov=aspect<1 and 105 or 68
+        yaw,pitch=171,6
+    else
+        yaw,pitch=0,10
+    end
+    self.camera.fov=fov
     self.eyes.rotation=Quaternion(pitch,yaw,0)
-    local d=.064
-    local units=2*d*math.tan(math.rad(fov*.5))/h
+
+    local q=self.eyes.rotation
+    local fwd,right,up=q*Vector3(0,0,1),q*Vector3(1,0,0),q*Vector3(0,1,0)
+    local tanV=math.tan(math.rad(fov)*.5)
+
     for i,m in ipairs(self.mirrors) do
         local s=i-2
         local middle=s==0
+        -- Face the glass back (-Z) toward the driver's eye; +Z is the rear.
+        local d=m.pos-eyePos
+        local len=math.sqrt(d.x*d.x+d.y*d.y+d.z*d.z)
+        local nx,ny,nz=d.x/len,d.y/len,d.z/len
+        local myaw=math.deg(math.atan(nx,nz))
+        local mpitch=-math.deg(math.asin(ny))
+        m.frame.rotation=Quaternion(mpitch,myaw,0)
+
         local angle=middle and 6+prefs.center*2 or 19+prefs[i==1 and "left" or "right"]*3
         -- Approximate the change in reflected elevation when the seat moves.
         local eyeDistance=middle and .77 or (s==-1 and .90 or 1.55)
         m.node.rotation=Quaternion(angle+math.deg(math.atan(shift/eyeDistance)),180-s*17,0)
-        local visible=mode==0 or i==mode
-        m.frame.enabled=visible
-        m.glass.enabled=visible
-        m.tex.renderSurface.updateMode=visible and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
-        if visible then
-            local mw=middle and math.min(w*.526,h*.342) or math.min(w*.298,h*.287)
-            local x=middle and (aspect>1.1 and w*.207 or 0) or s*(w*.5-mw*.585)
-            local y=middle and math.max(h*.147,61+mw*.18) or h*.493
-            if mode==i then
-                mw=math.min(w*.89,h*.57/m.ratio)
-                x,y=0,h*.395
-            end
-            m.frame.position=Vector3(x*units,(h*.5-y)*units,d)
-            m.frame:SetScale(mw*units)
-            m.x,m.y,m.w,m.h=x+w*.5,y,mw,mw*m.ratio
+
+        -- Project the physical glass rectangle for HUD hit zones.
+        local hw,hh=m.width*.5,m.height*.5
+        local corners={Vector3(-hw,-hh,0),Vector3(hw,-hh,0),Vector3(hw,hh,0),Vector3(-hw,hh,0)}
+        local minx,maxx,miny,maxy=math.huge,-math.huge,math.huge,-math.huge
+        local visible=true
+        for _,c in ipairs(corners) do
+            local r=m.frame.rotation*c
+            local px,py=project(d+r,fwd,right,up,tanV,aspect)
+            if not px then visible=false break end
+            minx,maxx=math.min(minx,px),math.max(maxx,px)
+            miny,maxy=math.min(miny,py),math.max(maxy,py)
         end
+        if visible then
+            visible=maxx>0 and minx<1 and maxy>0 and miny<1
+        end
+        m.visible=visible
+        if visible then
+            local x0,x1=math.max(0,minx),math.min(1,maxx)
+            local y0,y1=math.max(0,miny),math.min(1,maxy)
+            m.x,m.y,m.w,m.h=(x0+x1)*.5*w,(y0+y1)*.5*h,(x1-x0)*w,(y1-y0)*h
+        else
+            m.x,m.y,m.w,m.h=0,0,0,0
+        end
+        m.tex.renderSurface.updateMode=visible and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
     end
 end
 
