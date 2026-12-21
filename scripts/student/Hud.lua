@@ -149,7 +149,7 @@ end
 function Hud:driving(v,w,h)
     local app=self.game
     local g,held=app.g,app.held
-    local wide=w>=900
+    local wide=w/h>=1.25
     local bottom=h-18
     if app.mode<4 then
         for i,m in ipairs(app.view.mirrors) do
@@ -215,7 +215,7 @@ function Hud:driving(v,w,h)
         label(v,x+keyWidth/2,bottom-22,i==2 and "油门" or "刹车",16,i==2 and ink or white)
         self:zone(id,x,bottom-83,keyWidth,84)
     end
-    local gx=wide and w-228 or cx
+    local gx=wide and math.max(w-228,cx+width*.5+45) or cx
     local gy=bottom-75
     rect(v,gx-37,gy,74,75,ink)
     label(v,gx,gy+16,string.format("%.1f",math.abs(g.speed)*3.6),17,white)
