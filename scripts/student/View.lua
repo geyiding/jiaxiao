@@ -11,9 +11,11 @@ View.__index=View
 -- Choosing a mirror turns the head toward it and zooms in on the glass.
 local function mirror(scene,car,eyes,side)
     local middle=side==0
-    local px,py,pz=middle and -.026 or side*1.02,middle and 1.37 or 1.09,middle and 2.113 or 2.2
+    -- Housings sit on the front corners of the car, clear of the A-pillars in
+    -- the straight-ahead view; the glass faces back toward the driver.
+    local px,py,pz=middle and -.026 or side*1.02,middle and 1.37 or 1.12,middle and 2.113 or 2.55
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.02,middle and 1.37 or 1.1,middle and 2.103 or 2.14)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.02,middle and 1.37 or 1.13,middle and 2.103 or 2.44)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
