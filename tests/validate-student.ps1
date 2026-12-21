@@ -1,6 +1,6 @@
 param(
-    [int]$Width=390,
-    [int]$Height=844,
+    [int]$Width=844,
+    [int]$Height=390,
     [ValidateSet("drive","center","coach","rear","pause","right","fail","pass")]
     [string]$Case="pass"
 )

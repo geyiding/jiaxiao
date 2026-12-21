@@ -15,7 +15,7 @@
     "title": "驾校教练模拟器",
     "description": "",
     "category": "simulation",
-    "screen_orientation": "portrait",
+    "screen_orientation": "landscape",
     "collection_type": "simulation",
     "trial_note": "",
     "app_platforms": "1,2",

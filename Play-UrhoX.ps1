@@ -1,6 +1,6 @@
 param(
-    [int]$Width=432,
-    [int]$Height=828,
+    [int]$Width=1280,
+    [int]$Height=720,
     [string]$Runtime,
     [switch]$Smoke
 )
