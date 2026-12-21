@@ -17,9 +17,9 @@ local function mirror(scene,car,eyes,side)
     -- Outside mirrors sit at the front corners of the body, just ahead of the
     -- A-pillars, glass facing back toward the driver (seen through the
     -- windshield corners like a real car).
-    local px,py,pz=middle and -.026 or side*1.1,middle and 1.37 or .98,middle and 2.113 or 2.52
+    local px,py,pz=middle and -.026 or side*1.1,middle and 1.37 or .95,middle and 2.113 or 2.42
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.1,middle and 1.37 or 1.0,middle and 2.103 or 2.45)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.1,middle and 1.37 or .97,middle and 2.103 or 2.35)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
