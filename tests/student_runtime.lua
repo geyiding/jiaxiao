@@ -7,6 +7,23 @@ local save=records.save
 function records.save(p) return save(p,testPath) end
 app.prefs={seat=0,left=0,center=0,right=0,best={},sound=true,cues=true}
 app.view.mode=nil
+app.page=1
+V.atFrame(2,function()
+    V.assert(app.g.time==0,"教学不计时")
+    app.action("shift")
+    V.assert(app.g.gear==-1,"教学阻断换挡")
+    app.action("advance")
+    app.action("back")
+    V.assert(app.page==1,"返回第一张卡")
+    for i=1,3 do app.action("advance") end
+    V.assert(not app.page and records.load(testPath).guided,"记住教学完成状态")
+    app.action("pause")
+    app.action("guide")
+    V.assert(app.page==1,"暂停时重看教学")
+    app.action("skip")
+    V.assert(app.paused and not app.page,"重看教学结束后保持暂停")
+    app.action("pause")
+end)
 
 local device={keys={},press={},contacts={}}
 function device:GetKeyDown(k) return self.keys[k] end

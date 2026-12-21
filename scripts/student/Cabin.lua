@@ -1,5 +1,8 @@
 local Mesh=require("student/Mesh")
-local Cabin={}
+local Cabin={
+    screen=Vector3(0,.928,1.862),screenWidth=.414,
+    coach=Vector3(.415,.93,1.652),
+}
 local black,leather,trim,linen=0x15212c,0x354755,0xa6bdc4,0xdad5c6
 local white,gold=0xfff9e9,0xffc02c
 local function interior(car)
@@ -7,7 +10,7 @@ local function interior(car)
     b:box(0,.32,1.22,1.69,.13,2.67,black)
     b:box(0,1.666,1.02,1.79,.087,2.11,linen)
     b:box(0,1.584,1.925,1.68,.104,.155,0xb8b5aa)
-    b:box(-.38,1.545,1.85,.57,.062,.18,linen)
+    for s=-1,1,2 do b:box(s*.38,1.545,1.85,.57,.062,.18,linen) end
     b:box(0,.695,.28,1.62,.52,.38,leather)
     b:box(0,.95,.19,1.5,.07,.28,black)
     for s=-1,1,2 do
@@ -38,8 +41,12 @@ local function interior(car)
         b:box(s*.106,.909,1.929,.18,.086,.04,black)
         for i=1,4 do b:box(s*.106,.87+i*.016,1.902,.161,.006,.009,leather) end
     end
-    b:box(.397,.863,1.929,.322,.087,.013,gold)
-    local plate=Mesh.node(car,"Driving school plate",.397,.866,1.918):CreateComponent("Text3D")
+    local screen=Cabin.screen
+    b:box(0,screen.y,screen.z+.022,Cabin.screenWidth+.019,.257,.035,black,0,-.192)
+    b:box(0,.745,1.91,.331,.174,.07,leather)
+    for i=1,3 do b:box(0,.726+.014*i,1.872,.296,.006,.009,black) end
+    b:box(.478,.847,1.929,.276,.077,.013,gold)
+    local plate=Mesh.node(car,"Driving school plate",.478,.85,1.918):CreateComponent("Text3D")
     plate:SetFont(cache:GetResource("Font","Fonts/MiSans-Regular.ttf"),32)
     plate:SetAlignment(HA_CENTER,VA_CENTER)
     plate:SetColor(Mesh.rgb(black))
@@ -140,7 +147,7 @@ local function passenger(car,x,y,z,w,face,panic,angle,col,mask)
     local normal=cache:GetResource("Texture2D","image/"..face..".png")
     local scared=cache:GetResource("Texture2D","image/"..panic..".png")
     local head,mat=Mesh.panel(person,0,0,-.069,w,w,normal,false,mask)
-    return {head=head,mat=mat,normal=normal,scared=scared}
+    return {node=person,head=head,mat=mat,normal=normal,scared=scared}
 end
 
 function Cabin.create(car)

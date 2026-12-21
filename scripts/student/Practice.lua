@@ -84,6 +84,20 @@ function Practice:shift()
     return true
 end
 
+local tips={
+    start={"倒挡挂好了，轻给油，往后退。","先别动方向，眼睛看看两边镜子。","轻点油门就够啦，咱不赶早高峰！","看到右下角的 R 没？那就是倒挡。"},
+    early={"先直退，等我喊打方向。","别急着拐，先把车往后送。","盯着库角，手先别动啊！"},
+    line={"看两边镜子，保持平行。","眼睛勤快点，左右各看一眼。","别光盯着大屏，镜子也得看！","车身直了就稳着，别来回揉方向。"},
+    forward={"往前调正，停稳再挂倒挡。","现在是前进挡，往前顺一点。","调好了就踩刹车，停稳再点挡位。"},
+}
+
+-- 按驾驶阶段轮换闲聊，关键口令始终即时插入。
+function Practice:tip(stage)
+    if self.stage~=stage then self.stage,self.stageTime=stage,self.time end
+    local pool=tips[stage]
+    return "张教练",pool[1+math.floor((self.time-self.stageTime)/3.3)%#pool]
+end
+
 function Practice:advice(cues)
     if cues==false then
         if self.untilTime and self.time<self.untilTime then return self.speaker,self.line end
@@ -103,15 +117,15 @@ function Practice:advice(cues)
         if i.nose > -1.45 then return "张教练",prepare end
     end
     if self.untilTime and self.time<self.untilTime then return self.speaker,self.line end
-    if self.gear>0 then return "张教练","往前调正，停稳再挂倒挡。" end
-    if early then return "张教练","先直退，等我喊打方向。" end
+    if self.gear>0 then return self:tip("forward") end
+    if early then return self:tip("early") end
     if turning then return "张教练",turn end
     if abs(self.steer)>.25 then return "张教练",straighten end
     if min(i.left,i.right)<.09 and self.z>-.9 then
         return "张教练",(i.left<i.right and "左" or "右").."边太窄，往前修一把。"
     end
     if i.nose > -1.45 then return "张教练",prepare end
-    return "张教练",self.distance<.2 and "倒挡挂好了，轻给油，往后退。" or "看两边镜子，保持平行。"
+    return self:tip(self.distance<.2 and "start" or "line")
 end
 
 function Practice:step(dt, turn, gas, brake)

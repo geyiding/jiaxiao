@@ -12,6 +12,7 @@ function Records.load(path)
     f:Close()
     local ok,data=pcall(cjson.decode,raw)
     if not ok or type(data)~="table" then return p end
+    p.guided=data.guided==true
     p.sound=data.sound~=false
     p.cues=data.cues~=false
     for _,key in ipairs(keys) do

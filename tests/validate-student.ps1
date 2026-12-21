@@ -24,7 +24,7 @@ $ErrorActionPreference="Continue"
 $ErrorActionPreference="Stop"
 if ($LASTEXITCODE -ne 0) { throw "Runtime failed. See $stem.log" }
 $r=Get-Content -Raw -Encoding utf8 "$stem.json" | ConvertFrom-Json
-if ($r.result -ne "PASS" -or $r.summary.total_errors -or $r.component_census.Camera -ne 4 -or
+if ($r.result -ne "PASS" -or $r.summary.total_errors -or $r.component_census.Camera -ne 5 -or
     ($Case -ne "drive" -and ($r.test_result -ne "PASSED" -or $r.test_assertions.passed -lt 1)) -or
     -not (Test-Path -LiteralPath "$stem.png")) { throw "Check $stem.json" }
 "$Width x $Height $Case $($r.result), $($r.test_assertions.passed) assertions"

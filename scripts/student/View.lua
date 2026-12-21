@@ -14,9 +14,9 @@ local function mirror(scene,car,eyes,side)
     -- Outside mirrors sit on the front corners of the body, inside the
     -- A-pillar sight lines from the driver's eye, glass facing back toward
     -- the driver (car local +Z is forward; body half-width .87 m).
-    local px,py,pz=middle and -.026 or side*1.0,middle and 1.37 or 1.05,middle and 2.113 or 2.15
-    local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.0,middle and 1.37 or 1.07,middle and 2.103 or 2.07)
+    local px,py,pz=middle and 0 or side*1.04,middle and 1.447 or 1.064,middle and 2.113 or 2.145
+    local width=middle and .339 or .228
+    local node=Mesh.node(car,"Mirror camera",middle and 0 or side*1.0,middle and 1.37 or 1.07,middle and 2.103 or 2.07)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -60,6 +60,16 @@ function View.new()
     Yard.build(scene)
     self.car=Mesh.node(scene,"Training car 02")
     self.updateCabin=Cabin.create(self.car)
+    -- 车尾摄像头只拍场地和车身外侧，避免中控屏递归反射。
+    local rear=Mesh.node(self.car,"Parking camera",0,.88,-.96)
+    rear.rotation=Quaternion(31,180,0)
+    local cam=rear:CreateComponent("Camera")
+    cam.nearClip,cam.farClip,cam.viewMask,cam.fov=.04,60,4,66
+    local feed=Texture2D()
+    feed:SetNumLevels(1)
+    assert(feed:SetSize(512,256,Graphics:GetRGBAFormat(),TEXTURE_RENDERTARGET))
+    feed.renderSurface:SetViewport(0,Viewport(scene,cam))
+    self.feed=feed
     self.eyes=Mesh.node(self.car,"Driver eyes")
     self.camera=self.eyes:CreateComponent("Camera")
     self.camera.nearClip=.018
@@ -84,9 +94,10 @@ function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
     local aspect=w/h
-    local fov=math.max(80,math.min(104,104-(aspect-.47)*39))
+    local fov=80
     local shift=prefs.seat*.025
-    local eyePos=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
+    -- 前视和三面镜子共用车身中线；转头看乘客时才回到驾驶座。
+    local eyePos=Vector3(mode==5 and -.152 or mode==4 and -.38 or 0,1.235+shift+(mode==5 and .062 or 0),mode>=4 and 1.4 or 1.30)
     self.eyes.position=eyePos
     local focus=self.mirrors[mode]
     local yaw,pitch
@@ -108,7 +119,9 @@ function View:layout(mode,prefs)
         fov=aspect<1 and 105 or 68
         yaw,pitch=171,6
     else
-        yaw,pitch=0,10
+        yaw,pitch=0,11
+        -- 固定横向取景范围，预留镜壳边距；超宽屏留出仪表台高度。
+        fov=math.deg(2*math.atan(math.max(.694,1.61/aspect)))
     end
     self.camera.fov=fov
     self.eyes.rotation=Quaternion(pitch,yaw,0)
@@ -117,6 +130,13 @@ function View:layout(mode,prefs)
     local fwd,right,up=q*Vector3(0,0,1),q*Vector3(1,0,0),q*Vector3(0,1,0)
     local tanV=math.tan(math.rad(fov)*.5)
 
+    if mode==0 then
+        local sx,sy=project(Cabin.screen-eyePos,fwd,right,up,tanV,aspect)
+        local z=(Cabin.screen-eyePos):DotProduct(fwd)
+        if sx and z>.05 then self.screen={x=sx*w,y=sy*h,width=Cabin.screenWidth*h/(2*z*tanV)} end
+        local ax,ay=project(Cabin.coach-eyePos,fwd,right,up,tanV,aspect)
+        if ax then self.coach={x=ax*w,y=ay*h} end
+    end
     for i,m in ipairs(self.mirrors) do
         local s=i-2
         local middle=s==0
@@ -130,7 +150,7 @@ function View:layout(mode,prefs)
 
         local angle=middle and 6+prefs.center*2 or 19+prefs[i==1 and "left" or "right"]*3
         -- Approximate the change in reflected elevation when the seat moves.
-        local eyeDistance=middle and .77 or (s==-1 and .90 or 1.55)
+        local eyeDistance=middle and .81 or 1.34
         m.node.rotation=Quaternion(angle+math.deg(math.atan(shift/eyeDistance)),180-s*17,0)
 
         -- Project the physical glass rectangle for HUD hit zones.
@@ -160,10 +180,15 @@ function View:layout(mode,prefs)
     end
 end
 
-function View:update(g,mode,prefs)
+function View:update(g,mode,prefs,map)
     self.car.position=Vector3(g.x,0,-g.z)
     self.car.rotation=Quaternion(0,-math.deg(g.yaw),0)
-    self.updateCabin(g)
+    self.updateCabin(g,mode)
+    local live=mode==0 and not map
+    if live~=self.live then
+        self.feed.renderSurface.updateMode=live and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
+        self.live=live
+    end
     if self.mode~=mode or self.width~=graphics.width or self.height~=graphics.height then
         self:layout(mode,prefs)
     end
@@ -171,6 +196,9 @@ end
 
 function View:dispose()
     renderer:SetViewport(0,nil)
+    self.feed.renderSurface:SetNumViewports(0)
+    self.feed.renderSurface:Release()
+    self.feed:Release()
     for _,m in ipairs(self.mirrors) do m.tex.renderSurface:SetNumViewports(0) end
     self.scene:Dispose()
 end

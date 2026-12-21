@@ -25,14 +25,29 @@ end
 
 local function reset(lesson)
     Game.g=Practice.new(lesson)
-    Game.paused,Game.mode=false,0
+    Game.paused,Game.mode,Game.map=false,0,false
+    clearInput()
+end
+
+local function guide(page)
+    Game.page,Game.pageTime=page,0
     clearInput()
 end
 
 function Game.action(id)
     if not id or Game.inBackground then return end
     local g=Game.g
-    if id=="reset" then
+    if Game.page then
+        if id=="skip" or (id=="advance" and Game.page==3) then
+            guide(nil)
+            if not Game.prefs.guided then
+                Game.prefs.guided=true
+                save()
+            end
+        elseif id=="advance" then guide(Game.page+1)
+        elseif id=="back" and Game.page>1 then guide(Game.page-1)
+        else return end
+    elseif id=="reset" then
         reset(g.lesson)
     elseif g.result then
         if id=="next" then reset(g.lesson%3+1) else return end
@@ -41,7 +56,9 @@ function Game.action(id)
         clearInput()
     elseif Game.paused then
         local key=id:sub(1,-2)
-        if id=="sound" then
+        if id=="guide" then
+            guide(1)
+        elseif id=="sound" then
             Game.prefs.sound=not Game.prefs.sound
             sound()
             save()
@@ -57,8 +74,14 @@ function Game.action(id)
         elseif id:match("^lesson[123]$") then
             reset(tonumber(id:sub(-1)))
         else return end
+    elseif id=="screen" and Game.mode==0 then
+        Game.map=not Game.map
+        Game.view:update(g,Game.mode,Game.prefs,Game.map)
+        if Game.view.feed.renderSurface then Game.view.feed.renderSurface:QueueUpdate() end
     elseif id=="shift" then
-        Audio.Play(g:shift() and "handbrake" or "fail",.4)
+        local changed=g:shift()
+        if changed then Game.map=g.gear>0 end
+        Audio.Play(changed and "handbrake" or "fail",.4)
         return
     elseif id=="horn" then
         if g:honk() then Audio.Play("horn") end
@@ -85,8 +108,9 @@ function Game.start()
     Game.inBackground,Game.saveFailed=false,false
     sound()
     reset(1)
+    guide(not Game.prefs.guided and 1 or nil)
     Game.view=View.new()
-    Game.view:update(Game.g,0,Game.prefs)
+    Game.view:update(Game.g,0,Game.prefs,Game.map)
     Game.hud=Hud{game=Game}
     UI.SetRoot(Game.hud)
     SubscribeToEvent("Update","HandleUpdate")
@@ -116,7 +140,10 @@ local function readControls(input)
         pointer(touches,held,"mouse",input.mousePosition)
     end
     Game.touches=touches
-    if input:GetKeyPress(KEY_ESCAPE) or input:GetKeyPress(KEY_P) then Game.action("pause") end
+    if Game.page then
+        if input:GetKeyPress(KEY_RETURN) then Game.action("advance")
+        elseif input:GetKeyPress(KEY_ESCAPE) then Game.action("skip") end
+    elseif input:GetKeyPress(KEY_ESCAPE) or input:GetKeyPress(KEY_P) then Game.action("pause") end
     if input:GetKeyPress(KEY_R) then Game.action("reset") end
     if input:GetKeyPress(KEY_RETURN) and Game.g.result then Game.action("next") end
     if input:GetKeyPress(KEY_F) then Game.action("shift") end
@@ -138,6 +165,13 @@ end
 function Game.update(dt,device)
     if Game.inBackground then return end
     Audio.Tick(dt)
+    if Game.page then
+        Game.pageTime=(Game.pageTime or 0)+dt
+        readControls(device or input)
+        Game.held={}
+        Game.view:update(Game.g,Game.mode,Game.prefs,Game.map)
+        return
+    end
     local held=readControls(device or input)
     local g=Game.g
     if not Game.paused and not g.result then
@@ -155,7 +189,7 @@ function Game.update(dt,device)
             end
         end
     end
-    Game.view:update(g,Game.mode,Game.prefs)
+    Game.view:update(g,Game.mode,Game.prefs,Game.map)
 end
 
 function Game.background()
@@ -174,6 +208,7 @@ end
 
 function Game.stop()
     Audio.Shutdown()
+    if Game.hud then Game.hud:ReleaseVideo() end
     if Game.view then Game.view:dispose() end
     UI.Shutdown()
     Game.view,Game.hud,Game.g=nil,nil,nil
