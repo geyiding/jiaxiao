@@ -1,0 +1,99 @@
+{
+    "version": 2,
+    "script": "main.lua",
+    "result": "FAIL",
+    "duration_ms": 1282,
+    "frames_completed": 45,
+    "phases": {
+        "load": {
+            "result": "PASS",
+            "errors": []
+        },
+        "init": {
+            "result": "PASS",
+            "errors": []
+        },
+        "run": {
+            "result": "FAIL",
+            "errors": [
+                {
+                    "category": "engine",
+                    "message": "Frame time spike: 101.426ms (threshold: 100ms)",
+                    "frame": 2
+                }
+            ]
+        },
+        "scene": {
+            "result": "PASS",
+            "errors": [],
+            "node_count": 45,
+            "component_count": 50,
+            "scene_exists": true
+        }
+    },
+    "state_snapshots": [
+        {
+            "frame": 1,
+            "phase": "init",
+            "nodes": 43,
+            "components": 48,
+            "hash": 1291964314,
+            "frame_time_ms": 417.8851013183594
+        },
+        {
+            "frame": 10,
+            "phase": "run",
+            "nodes": 43,
+            "components": 48,
+            "hash": 4262491006,
+            "frame_time_ms": 16.578100204467775
+        },
+        {
+            "frame": 22,
+            "phase": "run",
+            "nodes": 43,
+            "components": 48,
+            "hash": 1075727113,
+            "frame_time_ms": 16.613800048828126
+        },
+        {
+            "frame": 45,
+            "phase": "run",
+            "nodes": 43,
+            "components": 48,
+            "hash": 298676762,
+            "frame_time_ms": 17.53820037841797
+        }
+    ],
+    "scene_stalled": false,
+    "max_frame_time_ms": 101.42639923095703,
+    "update_defined": false,
+    "component_census": {
+        "Octree": 1,
+        "Zone": 1,
+        "SkinTextureBuffer": 1,
+        "ComputeShaderSkinning": 1,
+        "Light": 1,
+        "CustomGeometry": 29,
+        "Text3D": 2,
+        "StaticModel": 5,
+        "AnimatedModel": 3,
+        "Camera": 5,
+        "SoundSource": 1
+    },
+    "test_result": "PASSED",
+    "test_assertions": {
+        "total": 41,
+        "passed": 41,
+        "failed": 0
+    },
+    "test_issues": [],
+    "missing_resources": [],
+    "missing_engine_resources": [],
+    "summary": {
+        "lua_errors": 0,
+        "resource_errors": 0,
+        "engine_errors": 1,
+        "total_errors": 1
+    }
+}

@@ -5,9 +5,8 @@ app.prefs.guided=true
 if app.page then app.action("skip") end
 V.atFrame(3,function()
     local m=app.view.mirrors
-    V.assertNear(m[2].x,graphics.width*.5,1,"内镜居中")
-    V.assertNear(m[1].x+m[3].x,graphics.width,1,"外镜对称")
-    V.assertNear(m[1].y,m[3].y,1,"镜面等高")
+    V.assertNear(app.view.eyes.position.x,-.38,.001,"驾驶位在方向盘后方")
+    V.assert(m[2].x>graphics.width*.5 and m[1].w>m[3].w,"内镜偏右，左镜近大右镜远小")
     V.assert(m[1].x>m[1].w/2 and m[3].x+m[3].w/2<graphics.width,"两面外镜均完整")
 end)
 local function switch(id)

@@ -1,4 +1,4 @@
--- Static scenery is batched by moving part, with a flat colour per face.
+-- Batch by moving part. Cabin curves use interpolated vertex lighting.
 local Mesh = {}
 Mesh.__index = Mesh
 local sin,cos,pi = math.sin,math.cos,math.pi
@@ -30,10 +30,15 @@ function Mesh.batch(parent,mask)
     return setmetatable({geom=geom},Mesh)
 end
 
-function Mesh:finish()
+function Mesh:finishWith(mat)
     self.geom:Commit()
-    self.geom:SetMaterial(material("NoTextureUnlitVCol"))
+    self.geom:SetMaterial(mat)
 end
+
+function Mesh:finish()
+    self:finishWith(material("NoTextureUnlitVCol"))
+end
+Mesh.material=material
 
 local function point(g,p,c)
     g:DefineVertex(p)
@@ -76,8 +81,60 @@ function Mesh:cone(x,y,z,bottom,top,h,col,count)
     end
 end
 
+function Mesh:surface(rows,cols,sample)
+    local prev={}
+    for i=0,rows do
+        local row={}
+        for j=0,cols do
+            local p,c=sample(i/rows,j/cols)
+            row[j]={p,c}
+            if i>0 and j>0 then
+                local a,b,d=prev[j-1],prev[j],row[j-1]
+                local g=self.geom
+                point(g,a[1],a[2])
+                point(g,b[1],b[2])
+                point(g,p,c)
+                point(g,p,c)
+                point(g,d[1],d[2])
+                point(g,a[1],a[2])
+            end
+        end
+        prev=row
+    end
+end
+
+-- A rounded fascia with a rolled lip, facing local -Z.
+function Mesh:fascia(x,y,z,w,h,d,r,col)
+    r=math.min(w*.49,h*.49,r)
+    local function corner(j,radius,depth)
+        local q=math.floor(j/6)%4
+        local a=(q+j%6/5)*pi/2
+        return Vector3(x+((q==0 or q==3) and 1 or -1)*(w/2-r)+radius*cos(a),
+            y+(q<=1 and 1 or -1)*(h/2-r)+radius*sin(a),z+depth)
+    end
+    local bevel=math.min(r*.45,d*.35)
+    local center=Vector3(x,y,z)
+    for j=0,23 do
+        local a,b=corner(j,r-bevel,0),corner(j+1,r-bevel,0)
+        local c,e=corner(j,r,bevel),corner(j+1,r,bevel)
+        local k=(a.y-y)/h
+        self:quad(center,a,b,center,col,.94)
+        self:quad(a,b,e,c,col,1.08+k*.72)
+        self:quad(c,e,corner(j+1,r,d),corner(j,r,d),col,.75+k*.65)
+    end
+end
+
 function Mesh:oval(x,y,z,rx,ry,rz,col,n)
     n=n or 10
+    if self.smooth then
+        self:surface(math.max(7,math.floor(n*.54)),n,function(v,u)
+            local a,b=2*pi*u,pi*(v-.5)
+            local dx,dy,dz=cos(a)*cos(b),sin(b),sin(a)*cos(b)
+            local l=.79+.24*dy-.12*dx-.065*dz
+            return Vector3(x+rx*dx,y+ry*dy,z+rz*dz),rgb(col,l)
+        end)
+        return
+    end
     local function p(a,b)
         return Vector3(x+rx*cos(a)*cos(b),y+ry*sin(b),z+rz*sin(a)*cos(b))
     end
@@ -91,24 +148,20 @@ function Mesh:oval(x,y,z,rx,ry,rz,col,n)
 end
 
 function Mesh:ring(x,y,z,r,t,col,segments)
-    local function p(a,b)
-        return Vector3(x+(r+t*cos(b))*sin(a),y+(r+t*cos(b))*cos(a),z+t*sin(b))
-    end
-    for i=1,segments do
-        local a,b=(i-1)*2*pi/segments,i*2*pi/segments
-        for j=1,10 do
-            local c,d=(j-1)*pi/5,j*pi/5
-            self:quad(p(a,c),p(a,d),p(b,d),p(b,c),col,.85+.26*cos(a+.5)*cos(c)-.1*sin(c))
-        end
-    end
+    self:surface(segments,14,function(u,v)
+        local a,b=u*2*pi,v*2*pi
+        local l=cos(a+.5)*cos(b)*.8-.6*sin(b)
+        return Vector3(x+(r+t*cos(b))*sin(a),y+(r+t*cos(b))*cos(a),z+t*sin(b)),
+            rgb(col,.77+.32*l+.3*math.max(0,l)^14)
+    end)
 end
 
-function Mesh.panel(parent,x,y,z,w,h,texture,mirror,mask)
+function Mesh.panel(parent,x,y,z,w,h,texture,mirror,mask,repeatUV)
     local n=Mesh.node(parent,"Panel",x,y,z)
     local g=Mesh.batch(n,mask).geom
     local function vertex(u,v)
         g:DefineVertex(Vector3((u-.5)*w,(.5-v)*h,0))
-        g:DefineTexCoord(Vector2(mirror and 1-u or u,v))
+        g:DefineTexCoord(Vector2((mirror and 1-u or u)*(repeatUV or 1),v*(repeatUV or 1)))
     end
     vertex(0,0)
     vertex(1,0)
@@ -117,7 +170,7 @@ function Mesh.panel(parent,x,y,z,w,h,texture,mirror,mask)
     vertex(0,1)
     vertex(0,0)
     g:Commit()
-    local mat=material(mirror and "DiffUnlit" or "DiffUnlitAlpha",texture)
+    local mat=material((mirror or repeatUV) and "DiffUnlit" or "DiffUnlitAlpha",texture)
     g:SetMaterial(mat)
     return n,mat
 end

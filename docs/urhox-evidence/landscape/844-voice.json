@@ -1,0 +1,93 @@
+{
+    "version": 2,
+    "script": "main.lua",
+    "result": "PASS",
+    "duration_ms": 1933,
+    "frames_completed": 85,
+    "phases": {
+        "load": {
+            "result": "PASS",
+            "errors": []
+        },
+        "init": {
+            "result": "PASS",
+            "errors": []
+        },
+        "run": {
+            "result": "PASS",
+            "errors": []
+        },
+        "scene": {
+            "result": "PASS",
+            "errors": [],
+            "node_count": 51,
+            "component_count": 54,
+            "scene_exists": true
+        }
+    },
+    "state_snapshots": [
+        {
+            "frame": 1,
+            "phase": "init",
+            "nodes": 49,
+            "components": 52,
+            "hash": 221831551,
+            "frame_time_ms": 408.8056945800781
+        },
+        {
+            "frame": 10,
+            "phase": "run",
+            "nodes": 49,
+            "components": 52,
+            "hash": 4158332525,
+            "frame_time_ms": 16.615299224853517
+        },
+        {
+            "frame": 42,
+            "phase": "run",
+            "nodes": 49,
+            "components": 52,
+            "hash": 4158332525,
+            "frame_time_ms": 16.89550018310547
+        },
+        {
+            "frame": 85,
+            "phase": "run",
+            "nodes": 49,
+            "components": 52,
+            "hash": 4158332525,
+            "frame_time_ms": 16.993200302124025
+        }
+    ],
+    "scene_stalled": false,
+    "max_frame_time_ms": 85.6791000366211,
+    "update_defined": false,
+    "component_census": {
+        "Octree": 1,
+        "Zone": 1,
+        "SkinTextureBuffer": 1,
+        "ComputeShaderSkinning": 1,
+        "Light": 1,
+        "CustomGeometry": 27,
+        "Text3D": 8,
+        "StaticModel": 5,
+        "AnimatedModel": 3,
+        "Camera": 5,
+        "SoundSource": 1
+    },
+    "test_result": "PASSED",
+    "test_assertions": {
+        "total": 20,
+        "passed": 20,
+        "failed": 0
+    },
+    "test_issues": [],
+    "missing_resources": [],
+    "missing_engine_resources": [],
+    "summary": {
+        "lua_errors": 0,
+        "resource_errors": 0,
+        "engine_errors": 0,
+        "total_errors": 0
+    }
+}

@@ -4,6 +4,12 @@ local Cabin=require("student/Cabin")
 local View={}
 View.__index=View
 
+local function drivingViewport(scene,camera)
+    local viewport=Viewport(scene,camera)
+    viewport:SetRenderPath(cache:GetResource("XMLFile","EngineRes/RenderPaths/ForwardMobile.xml"))
+    return viewport
+end
+
 -- Mask 1 is visible from the driver's seat, 2 through the interior mirror,
 -- 4 through the outside mirrors. A reflection never renders its own glass.
 -- Mirrors are real car parts: housings and glass sit on the body at their
@@ -14,8 +20,8 @@ local function mirror(scene,car,eyes,side)
     -- Outside mirrors sit on the front corners of the body, inside the
     -- A-pillar sight lines from the driver's eye, glass facing back toward
     -- the driver (car local +Z is forward; body half-width .87 m).
-    local px,py,pz=middle and 0 or side*1.04,middle and 1.447 or 1.064,middle and 2.113 or 2.145
-    local width=middle and .265 or .218
+    local px,py,pz=middle and 0 or side*1.045,middle and 1.45 or 1.066,middle and 2.113 or 2.145
+    local width=middle and .275 or .232
     local node=Mesh.node(car,"Mirror camera",middle and 0 or side*1.0,middle and 1.37 or 1.07,middle and 2.103 or 2.07)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
@@ -24,21 +30,21 @@ local function mirror(scene,car,eyes,side)
     camera.fov=middle and 20 or 43
     local tex=Texture2D()
     tex:SetNumLevels(1)
-    local w,h=middle and 768 or 576,middle and 256 or 336
+    local w,h=middle and 576 or 432,middle and 192 or 252
     assert(tex:SetSize(w,h,Graphics:GetRGBAFormat(),TEXTURE_RENDERTARGET))
-    tex.renderSurface:SetViewport(0,Viewport(scene,camera))
-    tex.renderSurface.updateMode=SURFACE_UPDATEALWAYS
+    tex.renderSurface:SetViewport(0,drivingViewport(scene,camera))
+    tex.renderSurface.updateMode=SURFACE_MANUALUPDATE
     local frame=Mesh.node(car,"Mirror housing",px,py,pz)
     local b=Mesh.batch(frame,1)
     local ratio=h/w
-    b:box(0,0,.021,1.053,ratio+.065,.033,0x111b23)
-    b:box(0,0,.003,1.022,ratio+.02,.005,0x647783)
+    b:fascia(0,0,.003,1.12,ratio+.122,.175,.069,0x10181f)
+    b:fascia(0,0,.001,1.047,ratio+.046,.025,.022,0x54626b)
     if middle then
         -- Stalk up to the headliner.
         b:box(0,.46,.03,.07,.6,.05,0x1d2830)
     else
         -- Stalk from the housing in to the body side (frame units: 1 = width).
-        b:box(-side*.27,-.035,.005,.42,.05,.06,0x111b23)
+        b:box(-side*.28,-.327,.079,.22,.16,.145,0x141d22)
     end
     b:finish()
     local glass=Mesh.panel(frame,0,0,0,1,ratio,tex,true,1)
@@ -57,6 +63,12 @@ function View.new()
     zone.fogColor=Color(.53,.82,.98)
     zone.fogStart=17
     zone.fogEnd=52
+    zone.ambientColor=Color(.79,.79,.81)
+    local sun=Mesh.node(scene,"Windshield daylight")
+    sun.rotation=Quaternion(35,132,0)
+    local key=sun:CreateComponent("Light")
+    key.lightType=LIGHT_DIRECTIONAL
+    key.color=Color(.69,.63,.54)
     Yard.build(scene)
     self.car=Mesh.node(scene,"Training car 02")
     self.updateCabin=Cabin.create(self.car)
@@ -68,9 +80,30 @@ function View.new()
     cam.nearClip,cam.farClip,cam.viewMask,cam.fov=.04,60,4,66
     local feed=Texture2D()
     feed:SetNumLevels(1)
-    assert(feed:SetSize(512,256,Graphics:GetRGBAFormat(),TEXTURE_RENDERTARGET))
-    feed.renderSurface:SetViewport(0,Viewport(scene,cam))
+    assert(feed:SetSize(320,160,Graphics:GetRGBAFormat(),TEXTURE_RENDERTARGET))
+    feed.renderSurface:SetViewport(0,drivingViewport(scene,cam))
     self.feed=feed
+    self.feed.renderSurface.updateMode=SURFACE_MANUALUPDATE
+    self.rearCamera=cam
+    self.frame=0
+    self.monitor=Cabin.display(self.car,feed)
+    local guides=Mesh.node(self.car,"Rear clearance")
+    local rails=Mesh.batch(guides,8)
+    for s=-1,1,2 do
+        for j,color in ipairs({0xfc533b,0xffd951,0x44ef98}) do
+            local d=({.45,1.1,2.1,3.5})[j]
+            local len=({.65,1,1.4})[j]
+            rails:box(s*.87,.035,-.96-d-len/2,.037,.006,len-.035,color)
+            rails:box(s*.744,.035,-.96-d,.255,.006,.033,color)
+        end
+    end
+    rails:finish()
+    local roof=Mesh.batch(Mesh.node(self.car,"Plan footprint"),16)
+    roof:box(0,.05,1.26,1.74,.024,4.4,0xfff9e9)
+    roof:box(0,.071,1.18,1.56,.012,2.78,0x253743)
+    roof:box(0,.081,1.13,1.42,.012,1.55,0xe2e6e5)
+    for s=-1,1,2 do roof:box(s*.62,.074,-.82,.4,.018,.18,0xee3826) end
+    roof:finish()
     self.eyes=Mesh.node(self.car,"Driver eyes")
     self.camera=self.eyes:CreateComponent("Camera")
     self.camera.nearClip=.018
@@ -78,7 +111,7 @@ function View.new()
     self.camera.viewMask=1
     self.mirrors={}
     for s=-1,1 do self.mirrors[s+2]=mirror(scene,self.car,self.eyes,s) end
-    renderer:SetViewport(0,Viewport(scene,self.camera))
+    renderer:SetViewport(0,drivingViewport(scene,self.camera))
     return self
 end
 
@@ -97,8 +130,7 @@ function View:layout(mode,prefs)
     local aspect=w/h
     local fov=80
     local shift=prefs.seat*.025
-    -- 前视和三面镜子共用车身中线；转头看乘客时才回到驾驶座。
-    local eyePos=Vector3(mode==5 and -.152 or mode==4 and -.38 or 0,1.29+shift+(mode==5 and .062 or 0),mode>=4 and 1.4 or 1.30)
+    local eyePos=Vector3(mode==5 and -.035 or -.38,1.29+shift+(mode==5 and .04 or 0),mode>=4 and 1.42 or 1.245)
     self.eyes.position=eyePos
     local focus=self.mirrors[mode]
     local yaw,pitch
@@ -114,15 +146,14 @@ function View:layout(mode,prefs)
         local tanV=math.max(.05,tanH/aspect)
         fov=math.max(6,math.min(110,math.deg(2*math.atan(tanV))))
     elseif mode==4 then
-        fov=aspect<1 and 88 or 58
-        yaw,pitch=89,5
+        fov=aspect<1 and 88 or 51
+        yaw,pitch=94,11
     elseif mode==5 then
-        fov=aspect<1 and 105 or 68
-        yaw,pitch=171,6
+        fov=aspect<1 and 105 or 52
+        yaw,pitch=178,12
     else
-        yaw,pitch=0,14
-        -- 固定横向取景范围，预留镜壳边距；超宽屏留出仪表台高度。
-        fov=math.deg(2*math.atan(math.max(.694,1.61/aspect)))
+        yaw,pitch=9,12
+        fov=math.deg(2*math.atan(math.max(.59,1.39/aspect)))
     end
     self.camera.fov=fov
     self.eyes.rotation=Quaternion(pitch,yaw,0)
@@ -132,11 +163,14 @@ function View:layout(mode,prefs)
     local tanV=math.tan(math.rad(fov)*.5)
 
     if mode==0 then
-        local sx,sy=project(Cabin.screen-eyePos,fwd,right,up,tanV,aspect)
-        local z=(Cabin.screen-eyePos):DotProduct(fwd)
-        if sx and z>.05 then self.screen={x=sx*w,y=sy*h,width=Cabin.screenWidth*h/(2*z*tanV)} end
-        local ax,ay=project(Cabin.coach-eyePos,fwd,right,up,tanV,aspect)
-        if ax then self.coach={x=ax*w,y=ay*h} end
+        local x0,y0,x1,y1=w,h,0,0
+        for sx=-1,1,2 do for sy=-1,1,2 do
+            local offset=self.monitor.rotation*Vector3(sx*Cabin.screenWidth/2,sy*Cabin.screenHeight/2,0)
+            local x,y=project(Cabin.screen+offset-eyePos,fwd,right,up,tanV,aspect)
+            x0,y0=math.min(x0,x*w),math.min(y0,y*h)
+            x1,y1=math.max(x1,x*w),math.max(y1,y*h)
+        end end
+        self.screen={x=x0,y=y0,w=x1-x0,h=y1-y0}
     end
     for i,m in ipairs(self.mirrors) do
         local s=i-2
@@ -151,7 +185,7 @@ function View:layout(mode,prefs)
 
         local angle=middle and 6+prefs.center*2 or 19+prefs[i==1 and "left" or "right"]*3
         -- Approximate the change in reflected elevation when the seat moves.
-        local eyeDistance=middle and .81 or 1.34
+        local eyeDistance=middle and 1.65 or 1.34
         m.node.rotation=Quaternion(angle+math.deg(math.atan(shift/eyeDistance)),180-s*17,0)
 
         -- Project the physical glass rectangle for HUD hit zones.
@@ -177,7 +211,6 @@ function View:layout(mode,prefs)
         else
             m.x,m.y,m.w,m.h=0,0,0,0
         end
-        m.tex.renderSurface.updateMode=visible and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
     end
 end
 
@@ -185,11 +218,45 @@ function View:update(g,mode,prefs,map)
     self.car.position=Vector3(g.x,0,-g.z)
     self.car.rotation=Quaternion(0,-math.deg(g.yaw),0)
     self.updateCabin(g,mode)
-    self.rear.position=map and Vector3(0,6,-1.4) or Vector3(0,.88,-.96)
-    self.rear.rotation=map and Quaternion(68,180,0) or Quaternion(31,180,0)
-    self.feed.renderSurface.updateMode=mode==0 and SURFACE_UPDATEALWAYS or SURFACE_MANUALUPDATE
-    if self.mode~=mode or self.width~=graphics.width or self.height~=graphics.height then
+    local changed=self.mode~=mode or self.width~=graphics.width or self.height~=graphics.height
+    if changed then
         self:layout(mode,prefs)
+    end
+    if self.map~=map then
+        self.map=map
+        self.rear.position=map and Vector3(0,7,.03) or Vector3(0,.88,-.96)
+        self.rear.rotation=map and Quaternion(89.9,180,0) or Quaternion(31,180,0)
+        self.rearCamera.viewMask=map and 20 or 12
+        changed=true
+    end
+    -- Keep the selected glass live. Pace the small reflections independently
+    -- of the main camera, then flush the exact final pose when the car stops.
+    self.frame=self.frame+1
+    local moving=self.x~=g.x or self.z~=g.z or self.yaw~=g.yaw
+    local stopped=self.moving and not moving
+    local started=moving and not self.moving
+    self.moving=moving
+    self.x,self.z,self.yaw=g.x,g.z,g.yaw
+    local dt=math.min(time.timeStep,.1)
+    for i,m in ipairs(self.mirrors) do
+        local interval=m.middle and (moving and 1/15 or 1/10) or 1/20
+        if started and not m.middle then m.elapsed=i==1 and interval-dt or 0 end
+        m.elapsed=math.min((m.elapsed or 0)+dt,interval+dt)
+        local due=(m.middle or moving) and m.elapsed+.00001>=interval
+        local force=changed or stopped or mode==i
+        local ready=self.frame>=i+2 or mode==i
+        if m.visible and ready and (not m.lastRefresh or force or due) then
+            m.tex.renderSurface:QueueUpdate()
+            m.lastRefresh=self.frame
+            m.elapsed=force and (i-1)*interval/3 or math.max(0,m.elapsed-interval)
+        end
+    end
+    self.feedElapsed=math.min((self.feedElapsed or 0)+dt,1/30+dt)
+    if (mode==0 or mode==4) and self.frame>=2 and
+        (not self.feedRefresh or changed or stopped or moving and self.feedElapsed+.00001>=1/30) then
+        self.feed.renderSurface:QueueUpdate()
+        self.feedRefresh=self.frame
+        self.feedElapsed=math.max(0,self.feedElapsed-1/30)
     end
 end
 

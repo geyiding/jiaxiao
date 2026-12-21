@@ -1,6 +1,5 @@
 local UI=require("urhox-libs/UI")
 local Art=require("game/Art")
-local Assets=require("game/AssetLoader")
 local Practice=require("student/Practice")
 local Hud=UI.Widget:Extend("StudentHud")
 local min,max=math.min,math.max
@@ -13,18 +12,12 @@ local mint={101,234,206}
 local coral={255,124,91}
 local views={"左镜","内镜","前方","右镜","副驾","回头"}
 local viewIds={1,2,0,3,4,5}
-local videoImage,videoContext
 local guideSteps={
     {"01  先认按钮","右下看挡位，R 是倒车；点换挡，再轻点油门。","左下两颗方向键控制车头，刹车随时能停。"},
     {"02  看镜子也看路","点左右外镜，确认车身两边的线；看完点前方回来。","中控屏倒挡影像能看车尾，点屏幕切换俯视图。"},
     {"03  入库别着急","倒车入库时先直退，等看清库角再打方向。","轮到回正就慢慢回，车尾进线就踩刹车停稳。"},
 }
 local controls={{"seat","座椅高度"},{"left","左镜俯角"},{"center","内镜俯角"},{"right","右镜俯角"}}
-local portraits={
-    ["张教练"]={"students/grandpa_normal","students/grandpa_panic"},
-    ["小许"]={"students/nerd_normal","students/nerd_panic"},
-    ["王阿姨"]={"auntie/face_happy","auntie/face_panic"},
-}
 local function rect(v,x,y,w,h,c,r)
     nvgBeginPath(v)
     nvgRoundedRect(v,x,y,w,h,r or 6)
@@ -179,121 +172,34 @@ function Hud:speech(v,w,h,row)
             rect(v,x+20,y+91+(i-1)*54,width-40,45,slate,8)
             label(v,x+34,y+113+(i-1)*54,text,15,white,true)
         end
-        for i=1,3 do rect(v,w*.5+(i-2)*20,y+224,11,5,i==page and gold or {89,109,118},3) end
+        for i=1,3 do rect(v,w*.5+(i-2)*20,y+251,11,5,i==page and gold or {89,109,118},3) end
         self:button(v,"skip",x+18,y+height-57,95,40,"先跳过",false)
         if page>1 then self:button(v,"back",x+126,y+height-57,88,40,"上一步",false) end
         self:button(v,"advance",x+width-145,y+height-57,127,40,page==3 and "开始练车" or "下一步",true)
-        label(v,w*.5,y+height-13,"回车继续  ·  Esc 跳过",11,grey)
         nvgRestore(v)
         return
     end
-    local who,words=app.g:advice(app.prefs.cues)
-    if not who then return end
-    local portraitIndex=1
-    if app.g.alert>0 then portraitIndex=2 end
-    local portraitSet=portraits[who] or portraits["张教练"]
-    local portrait=portraitSet[portraitIndex]
-    local x,y=0,0
-    if app.mode==0 and app.view.coach then
-        local p=app.view.coach
-        x,y=p.x/self.unit,p.y/self.unit
-        local width=min(w-24,250)
-        x=min(w-width-8,max(8,x-width*.5))
-        y=max(64,min(row-80,y-48))
-        local _unusedSize=math.min(40,max(25,38/self.unit))
-        nvgSave(v)
-        nvgTranslate(v,x,y)
-        nvgRotate(v,-.09)
-        rect(v,0,0,width,66,{248,248,244,247},9)
-        rect(v,0,0,width,4,gold,2)
-        Assets.DrawSprite(v,"image/"..portrait..".png",9,9,46,46)
-        label(v,60,27,who,11,{125,82,47},true)
-        local first,second=words:match("^(.{1,9})(.*)$")
-        local firstSize=first and 13 or 11
-        label(v,60,45,first or words,firstSize,{33,43,48},true)
-        if second and second~="" then label(v,60,59,second,12,{33,43,48},true) end
-        rect(v,15,57,7,7,gold,4)
-        rect(v,31,57,7,7,mint,4)
-        nvgRestore(v)
-    else
-        local width=min(w-24,300)
-        x,y=(w-width)*.5,row-74
-        rect(v,x,y,width,62,{248,248,244,248},9)
-        Assets.DrawSprite(v,"image/"..portrait..".png",x+6,y+4,52,52)
-        local whoX=math.floor(x+65)
-        local whoY=math.floor(y+18)
-        local whoFont=12
-        label(v,whoX,whoY,who,whoFont,{125,82,47},true)
-        local message=words
-        local messageSize=13
-        label(v,x+65,y+41,message,messageSize,{33,43,48},true)
-    end
-end
-
-function Hud:console(v,w,h,_row)
-    local p=self.game.view.screen
-    if not p or not p.x or p.width<25 then return end
-    local unit=self.unit
-    local x,y,width=p.x/unit,p.y/unit,p.width/unit
-    width=min(width,w*.43)
-    x,y=x-width*.5,y-12
-    local boxX=min(w-width-5,max(5,x))
-    local boxY=max(5,min(h-58,y))
-    local r={x=boxX,y=boxY,w=width,h=math.min(66,width*.54)}
-    self.consoleRect=r
-    local reverse=self.game.g.gear<0 and not self.game.map
-    local feed=self.game.view.feed
-    if reverse and not videoImage then
-        local ok,image=pcall(nvgCreateVideo,v,feed)
-        if ok and image and image~=0 then videoImage,videoContext=image,v end
-    end
-    rect(v,r.x-4,r.y-4,r.w+8,r.h+8,ink,7)
-    if reverse and videoImage then
-        nvgSave(v)
-        nvgIntersectScissor(v,r.x,r.y,r.w,r.h)
-        nvgBeginPath(v)
-        nvgRect(v,r.x,r.y,r.w,r.h)
-        nvgFillPaint(v,nvgImagePattern(v,r.x,r.y,r.x+r.w,r.y+r.h,0,videoImage,1))
-        nvgFill(v)
-        nvgRestore(v)
-    else
-        rect(v,r.x,r.y,r.w,r.h,{221,232,220},3)
-        for i=1,4 do
-            line(v,r.x+r.w*.08,r.y+r.h*(.16+i*.18),r.x+r.w*.92,r.y+r.h*(.16+i*.18),{183,202,191},1)
-        end
-        for i=1,3 do
-            line(v,r.x+r.w*(.16+i*.22),r.y+5,r.x+r.w*(.16+i*.22),r.y+r.h-5,{183,202,191},1)
-        end
-        line(v,r.x+r.w*.15,r.y+r.h*.75,r.x+r.w*.34,r.y+r.h*.56,{58,141,130},4)
-        line(v,r.x+r.w*.34,r.y+r.h*.56,r.x+r.w*.55,r.y+r.h*.62,{58,141,130},4)
-        line(v,r.x+r.w*.55,r.y+r.h*.62,r.x+r.w*.78,r.y+r.h*.30,{58,141,130},4)
-        rect(v,r.x+r.w*.50,r.y+r.h*.52,9,9,gold,5)
-        label(v,r.x+12,r.y+13,"练习场导航",10,{35,66,61},true)
-    end
-    local map=self.game.map
-    rect(v,r.x+5,r.y+5,74,18,{10,29,36,220},4)
-    label(v,r.x+12,r.y+14,reverse and "倒车影像" or (map and "俯视泊车" or "练习场地图"),9,mint,true)
-    self:zone("screen",r.x,r.y,r.w,r.h)
-    local cx,cy=r.x+r.w*.5,r.y+r.h*.58
-    if reverse then
-        line(v,cx-r.w*.09,cy,cx-r.w*.045,cy,{196,255,119},1)
-        line(v,cx+r.w*.045,cy,cx+r.w*.09,cy,{196,255,119},1)
-        local clearance=min(1,max(0,(self.game.g.info.depth or 0)/2.8))
-        rect(v,cx-r.w*.42,r.y+r.h-5,r.w*.84*clearance,2,clearance<.15 and coral or mint,1)
-    end
+    local current=app.voice.line
+    if not current or app.voice.clock>app.voice.ends+.75 then return end
+    local who,words=current.who,current.text
+    local width=min(w-28,84+utf8.len(words)*16)
+    local x,y=(w-width)*.5,row+2
+    rect(v,x,y,width,40,{8,16,22,211},6)
+    label(v,x+12,y+20,who,15,app.g.alert>0 and coral or gold,true)
+    label(v,x+68,y+20,words,min(16,(width-78)/utf8.len(words)),white,true)
 end
 
 function Hud:viewTabs(v,w,h)
-    local width=min(300,w*.34)
+    local width=min(336,w*.37)
     local x=w-width-12
     local y=12
-    rect(v,x,y,width,30,{18,32,42,220},7)
+    rect(v,x,y,width,42,{18,32,42,220},7)
     for i,name in ipairs(views) do
         local id=viewIds[i]
         local cell=width/6
-        if id==self.game.mode then rect(v,x+(i-1)*cell+2,y+3,cell-4,24,gold,4) end
-        label(v,x+(i-.5)*cell,y+15,name,10,id==self.game.mode and ink or white)
-        self:zone("view"..id,x+(i-1)*cell,y,cell,30)
+        if id==self.game.mode then rect(v,x+(i-1)*cell+2,y+3,cell-4,36,gold,4) end
+        label(v,x+(i-.5)*cell,y+21,name,14,id==self.game.mode and ink or white)
+        self:zone("view"..id,x+(i-1)*cell,y,cell,42)
     end
 end
 
@@ -320,21 +226,14 @@ function Hud:driving(v,w,h)
     rect(v,177,25,5,16,white,1)
     rect(v,186,25,5,16,white,1)
     self:zone("pause",162,10,45,46)
-    if app.mode~=0 then
-        self:button(v,"view0",12,61,76,42,"看前方",false)
-    end
-
-    local width=min(w-24,348)
     local cx=w/2
     local row=wide and bottom-44 or bottom-135
-    if app.mode==0 then self:console(v,w,h,row) end
-    self:speech(v,w,h,row)
-    if app.mode~=0 then self:viewTabs(v,w,h) end
-    if app.mode~=0 then
-        self:button(v,"view0",12,61,76,42,"看前方",false)
+    if app.mode==0 then
+        local p=app.view.screen
+        self:zone("screen",p.x/self.unit,p.y/self.unit,p.w/self.unit,p.h/self.unit)
     end
-    rect(v,cx-width/2,row,width,44,ink)
-    label(v,cx,row+22,"看前方 / 左右镜 / 副驾",12,grey)
+    self:speech(v,w,h,row)
+    self:viewTabs(v,w,h)
 
     local keyWidth=wide and 72 or min(60,(w-112)/4)
     for i,id in ipairs({"left","right"}) do
@@ -355,7 +254,7 @@ function Hud:driving(v,w,h)
         label(v,x+keyWidth/2,bottom-22,i==2 and "油门" or "刹车",16,i==2 and ink or white)
         self:zone(id,x,bottom-83,keyWidth,84)
     end
-    local gx=wide and math.max(w-228,cx+width*.5+45) or cx
+    local gx=wide and w-209 or cx
     local gy=bottom-75
     rect(v,gx-37,gy,74,75,ink)
     label(v,gx,gy+16,string.format("%.1f",math.abs(g.speed)*3.6),17,white)
@@ -363,13 +262,8 @@ function Hud:driving(v,w,h)
     rect(v,gx-31,gy+44,62,25,gold,4)
     label(v,gx,gy+56,g.gear<0 and "R  倒挡" or "D  前进",13,ink)
     self:zone("shift",gx-37,gy,74,76)
-    local hornY=wide and bottom-119 or min(h*.588,(self.consoleRect and self.consoleRect.y or h*.4)-50)
+    local hornY=wide and bottom-119 or h*.45
     self:button(v,"horn",12,hornY,50,44,"喇叭",false)
-end
-
-function Hud:ReleaseVideo()
-    if videoImage and videoContext then pcall(nvgDeleteVideo,videoContext,videoImage) end
-    videoImage,videoContext=nil,nil
 end
 
 function Hud:Render(v)

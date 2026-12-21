@@ -5,6 +5,7 @@ local Practice=require("student/Practice")
 local View=require("student/View")
 local Hud=require("student/Hud")
 local Records=require("student/Records")
+local Voice=require("student/Voice")
 local Game={}
 local heldKeys={left=true,right=true,gas=true,brake=true}
 local adjust={seat=true,left=true,right=true,center=true}
@@ -24,6 +25,7 @@ local function clearInput()
 end
 
 local function reset(lesson)
+    if Game.voice then Game.voice:stop() end
     Game.g=Practice.new(lesson)
     Game.paused,Game.mode,Game.map=false,0,false
     clearInput()
@@ -53,6 +55,7 @@ function Game.action(id)
         if id=="next" then reset(g.lesson%3+1) else return end
     elseif id=="pause" then
         Game.paused=not Game.paused
+        if Game.paused then Game.voice:stop() end
         clearInput()
     elseif Game.paused then
         local key=id:sub(1,-2)
@@ -77,7 +80,6 @@ function Game.action(id)
     elseif id=="screen" and Game.mode==0 then
         Game.map=not Game.map
         Game.view:update(g,Game.mode,Game.prefs,Game.map)
-        Game.view.feed.renderSurface:QueueUpdate()
     elseif id=="shift" then
         local changed=g:shift()
         if changed then Game.map=g.gear>0 end
@@ -89,8 +91,11 @@ function Game.action(id)
     elseif id:match("^view[0-5]$") then
         local mode=tonumber(id:sub(-1))
         Game.mode=Game.mode==mode and 0 or mode
-        if Game.mode==4 then g:say("张教练","我脸上有库线啊？看镜子！",true,"coach") end
-        if Game.mode==5 then g:say("小许","你回头，我比你还紧张。",false,"rear") end
+        if Game.mode==4 then g:say("coach",true) end
+        if Game.mode==5 then
+            g:say(Game.rearTurn and "rearWang" or "rear")
+            Game.rearTurn=not Game.rearTurn
+        end
     else return end
     Audio.Play("click",.35)
 end
@@ -110,6 +115,7 @@ function Game.start()
     reset(1)
     guide(not Game.prefs.guided and 1 or nil)
     Game.view=View.new()
+    Game.voice=Voice.new(Game.view.scene)
     Game.view:update(Game.g,0,Game.prefs,Game.map)
     Game.hud=Hud{game=Game}
     UI.SetRoot(Game.hud)
@@ -189,6 +195,7 @@ function Game.update(dt,device)
             end
         end
     end
+    if not Game.paused and not Game.page then Game.voice:update(g,Game.prefs,dt) end
     Game.view:update(g,Game.mode,Game.prefs,Game.map)
 end
 
@@ -197,6 +204,7 @@ function Game.background()
     Game.inBackground=true
     Game.paused=not Game.g.result
     clearInput()
+    Game.voice:stop()
     Audio.Pause()
 end
 
@@ -207,8 +215,8 @@ function Game.foreground()
 end
 
 function Game.stop()
+    if Game.voice then Game.voice:stop() Game.voice=nil end
     Audio.Shutdown()
-    if Game.hud then Game.hud:ReleaseVideo() end
     if Game.view then Game.view:dispose() end
     UI.Shutdown()
     Game.view,Game.hud,Game.g=nil,nil,nil

@@ -1,0 +1,860 @@
+[
+  {
+    "output_name": "badshift_01",
+    "category": "badshift",
+    "character_name": "张教练",
+    "text": "先停稳！变速箱得罪你了？"
+  },
+  {
+    "output_name": "badshift_02",
+    "category": "badshift",
+    "character_name": "张教练",
+    "text": "停车再换！你手比脚快啊。"
+  },
+  {
+    "output_name": "badshift_03",
+    "category": "badshift",
+    "character_name": "张教练",
+    "text": "先刹停，别给我换出个空壳。"
+  },
+  {
+    "output_name": "badshift_04",
+    "category": "badshift",
+    "character_name": "张教练",
+    "text": "车还动着呢，别急着换挡。"
+  },
+  {
+    "output_name": "badshift_05",
+    "category": "badshift",
+    "character_name": "张教练",
+    "text": "停稳再换，修车师傅今天休息。"
+  },
+  {
+    "output_name": "brake_01",
+    "category": "brake",
+    "character_name": "王阿姨",
+    "text": "这一脚，把我腰治直了！"
+  },
+  {
+    "output_name": "brake_02",
+    "category": "brake",
+    "character_name": "王阿姨",
+    "text": "哎哟，我假牙差点先到。"
+  },
+  {
+    "output_name": "brake_03",
+    "category": "brake",
+    "character_name": "王阿姨",
+    "text": "我脑门差点给你按喇叭。"
+  },
+  {
+    "output_name": "brake_04",
+    "category": "brake",
+    "character_name": "王阿姨",
+    "text": "缓点刹，我这儿还有半杯豆浆。"
+  },
+  {
+    "output_name": "coach_01",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "我脸上有库线啊？看镜子！"
+  },
+  {
+    "output_name": "coach_02",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "看路！我这张脸又不参加考试。"
+  },
+  {
+    "output_name": "coach_03",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "盯着我干啥？我又没踩你刹车。"
+  },
+  {
+    "output_name": "coach_04",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "你看我，我看你，谁看车？"
+  },
+  {
+    "output_name": "coach_05",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "我眼镜里看不见库，扭回去。"
+  },
+  {
+    "output_name": "coach_06",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "有事儿说事儿，别含情脉脉的。"
+  },
+  {
+    "output_name": "coach_07",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "怎么，想跟我换个座儿？"
+  },
+  {
+    "output_name": "coach_08",
+    "category": "coach",
+    "character_name": "张教练",
+    "text": "我坐这儿都没你这么闲。"
+  },
+  {
+    "output_name": "corner_01",
+    "category": "corner",
+    "character_name": "王阿姨",
+    "text": "我跟着你，身子都拐过去了。"
+  },
+  {
+    "output_name": "corner_02",
+    "category": "corner",
+    "character_name": "王阿姨",
+    "text": "我往这边坐点，能帮上忙吗？"
+  },
+  {
+    "output_name": "corner_03",
+    "category": "corner",
+    "character_name": "王阿姨",
+    "text": "这弯儿拐得我都不敢嚼了。"
+  },
+  {
+    "output_name": "corner_04",
+    "category": "corner",
+    "character_name": "王阿姨",
+    "text": "我把包抱好，你接着倒。"
+  },
+  {
+    "output_name": "early_01",
+    "category": "early",
+    "character_name": "张教练",
+    "text": "先直退，等我喊打方向。"
+  },
+  {
+    "output_name": "early_02",
+    "category": "early",
+    "character_name": "张教练",
+    "text": "别急着拐，盯着库角。"
+  },
+  {
+    "output_name": "early_03",
+    "category": "early",
+    "character_name": "张教练",
+    "text": "先把车往后送，手稳住。"
+  },
+  {
+    "output_name": "early_04",
+    "category": "early",
+    "character_name": "张教练",
+    "text": "方向先别动，看两边镜子。"
+  },
+  {
+    "output_name": "fail_01",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "压线了。黄线画这儿有它的道理。"
+  },
+  {
+    "output_name": "fail_02",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "停，轮胎跟黄线亲上了。"
+  },
+  {
+    "output_name": "fail_03",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "这把不算，再来，别盯一边。"
+  },
+  {
+    "output_name": "fail_04",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "压线了，刚才哪面镜子没看？"
+  },
+  {
+    "output_name": "fail_05",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "你画得挺直，可惜人家已经画过了。"
+  },
+  {
+    "output_name": "fail_06",
+    "category": "fail",
+    "character_name": "张教练",
+    "text": "再来一遍，这次给车角留点地儿。"
+  },
+  {
+    "output_name": "first_01",
+    "category": "first",
+    "character_name": "小许",
+    "text": "我科一满分，现在也想下车。"
+  },
+  {
+    "output_name": "first_02",
+    "category": "first",
+    "character_name": "小许",
+    "text": "他一倒车，我就开始背交规。"
+  },
+  {
+    "output_name": "first_03",
+    "category": "first",
+    "character_name": "小许",
+    "text": "我先把腿收一收。"
+  },
+  {
+    "output_name": "first_04",
+    "category": "first",
+    "character_name": "小许",
+    "text": "我怎么跟着他一起踩刹车？"
+  },
+  {
+    "output_name": "forward_01",
+    "category": "forward",
+    "character_name": "张教练",
+    "text": "前进挡，往前顺一下。"
+  },
+  {
+    "output_name": "forward_02",
+    "category": "forward",
+    "character_name": "张教练",
+    "text": "往前调正，停稳再换挡。"
+  },
+  {
+    "output_name": "forward_03",
+    "category": "forward",
+    "character_name": "张教练",
+    "text": "往前修一把，不丢人。"
+  },
+  {
+    "output_name": "forward_04",
+    "category": "forward",
+    "character_name": "张教练",
+    "text": "修好了踩刹车，停稳再倒。"
+  },
+  {
+    "output_name": "hold_01",
+    "category": "hold",
+    "character_name": "张教练",
+    "text": "稳住！"
+  },
+  {
+    "output_name": "hold_02",
+    "category": "hold",
+    "character_name": "张教练",
+    "text": "停好，别动。"
+  },
+  {
+    "output_name": "hold_03",
+    "category": "hold",
+    "character_name": "张教练",
+    "text": "别松脚。"
+  },
+  {
+    "output_name": "horn_01",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "库又不会让路，按啥喇叭？"
+  },
+  {
+    "output_name": "horn_02",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "再按一下，给你报个唢呐班。"
+  },
+  {
+    "output_name": "horn_03",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "喇叭及格了，咱练点别的。"
+  },
+  {
+    "output_name": "horn_04",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "你跟前头那棵树认识啊？"
+  },
+  {
+    "output_name": "horn_05",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "喇叭松开，听见了，两条街都听见了。"
+  },
+  {
+    "output_name": "horn_06",
+    "category": "horn",
+    "character_name": "张教练",
+    "text": "怎么，给黄线打个招呼？"
+  },
+  {
+    "output_name": "hornWang_01",
+    "category": "hornWang",
+    "character_name": "王阿姨",
+    "text": "别催，我已经坐车上了。"
+  },
+  {
+    "output_name": "hornWang_02",
+    "category": "hornWang",
+    "character_name": "王阿姨",
+    "text": "小点声，我耳朵就在后面。"
+  },
+  {
+    "output_name": "hornWang_03",
+    "category": "hornWang",
+    "character_name": "王阿姨",
+    "text": "哎哟，我水都洒了！"
+  },
+  {
+    "output_name": "hornWang_04",
+    "category": "hornWang",
+    "character_name": "王阿姨",
+    "text": "我还以为卖豆腐的来了。"
+  },
+  {
+    "output_name": "hornXu_01",
+    "category": "hornXu",
+    "character_name": "小许",
+    "text": "科目二还有抢答题？"
+  },
+  {
+    "output_name": "hornXu_02",
+    "category": "hornXu",
+    "character_name": "小许",
+    "text": "我以为下课铃响了。"
+  },
+  {
+    "output_name": "hornXu_03",
+    "category": "hornXu",
+    "character_name": "小许",
+    "text": "教练，他是不是在喊救命？"
+  },
+  {
+    "output_name": "hornXu_04",
+    "category": "hornXu",
+    "character_name": "小许",
+    "text": "这一声，我科一忘了三道。"
+  },
+  {
+    "output_name": "idle_01",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "车没动啊，我眼镜又得换了？"
+  },
+  {
+    "output_name": "idle_02",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "等什么呢？等库自己过来？"
+  },
+  {
+    "output_name": "idle_03",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "手别光搭着，脚也参加一下。"
+  },
+  {
+    "output_name": "idle_04",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "咱俩坐这儿，算谁陪谁练啊？"
+  },
+  {
+    "output_name": "idle_05",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "车位空着呢，别跟它客气。"
+  },
+  {
+    "output_name": "idle_06",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "踩一点油门，给我个惊喜。"
+  },
+  {
+    "output_name": "idle_07",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "怎么，脚还在宿舍呢？"
+  },
+  {
+    "output_name": "idle_08",
+    "category": "idle",
+    "character_name": "张教练",
+    "text": "这车是自动挡，得有人开。"
+  },
+  {
+    "output_name": "left_01",
+    "category": "left",
+    "character_name": "张教练",
+    "text": "往左打，看左镜！"
+  },
+  {
+    "output_name": "left_02",
+    "category": "left",
+    "character_name": "张教练",
+    "text": "往左打，盯库角！"
+  },
+  {
+    "output_name": "left_03",
+    "category": "left",
+    "character_name": "张教练",
+    "text": "往左打，快！"
+  },
+  {
+    "output_name": "left_04",
+    "category": "left",
+    "character_name": "张教练",
+    "text": "往左打，左边！"
+  },
+  {
+    "output_name": "line_01",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "看两边镜子，保持平行。"
+  },
+  {
+    "output_name": "line_02",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "瞅瞅左边，再看看右边。"
+  },
+  {
+    "output_name": "line_03",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "别光盯大屏，镜子也交钱了。"
+  },
+  {
+    "output_name": "line_04",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "车身直就稳住，别来回揉。"
+  },
+  {
+    "output_name": "line_05",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "方向盘不是搓澡巾，稳着点。"
+  },
+  {
+    "output_name": "line_06",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "镜子里那两条黄线看见没？"
+  },
+  {
+    "output_name": "line_07",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "肩膀放下来，快碰耳朵了。"
+  },
+  {
+    "output_name": "line_08",
+    "category": "line",
+    "character_name": "张教练",
+    "text": "车尾走得挺好，别给它加戏。"
+  },
+  {
+    "output_name": "over_01",
+    "category": "over",
+    "character_name": "张教练",
+    "text": "过了过了，库底让你给抹了。"
+  },
+  {
+    "output_name": "over_02",
+    "category": "over",
+    "character_name": "张教练",
+    "text": "刹晚了，咱下回提前半秒。"
+  },
+  {
+    "output_name": "over_03",
+    "category": "over",
+    "character_name": "张教练",
+    "text": "这是倒库，没让你倒出驾校。"
+  },
+  {
+    "output_name": "over_04",
+    "category": "over",
+    "character_name": "张教练",
+    "text": "库底线压了，下次听见停就刹。"
+  },
+  {
+    "output_name": "pass_01",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "行，一把进！刚才谁说他不行的？"
+  },
+  {
+    "output_name": "pass_02",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "漂亮，这回能端起茶杯了。"
+  },
+  {
+    "output_name": "pass_03",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "就这么停，别再给我表演了。"
+  },
+  {
+    "output_name": "pass_04",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "好，后排那两个记笔记！"
+  },
+  {
+    "output_name": "pass_05",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "停得挺正，明天还认得这库吧？"
+  },
+  {
+    "output_name": "pass_06",
+    "category": "pass",
+    "character_name": "张教练",
+    "text": "过了！我刚才白攥这么紧了。"
+  },
+  {
+    "output_name": "prepare_01",
+    "category": "prepare",
+    "character_name": "张教练",
+    "text": "备刹车，车头快进了。"
+  },
+  {
+    "output_name": "prepare_02",
+    "category": "prepare",
+    "character_name": "张教练",
+    "text": "脚放刹车上。"
+  },
+  {
+    "output_name": "prepare_03",
+    "category": "prepare",
+    "character_name": "张教练",
+    "text": "准备刹车！"
+  },
+  {
+    "output_name": "prepare_04",
+    "category": "prepare",
+    "character_name": "张教练",
+    "text": "看车头，备刹车！"
+  },
+  {
+    "output_name": "rear_01",
+    "category": "rear",
+    "character_name": "小许",
+    "text": "你回头，我比你还紧张。"
+  },
+  {
+    "output_name": "rear_02",
+    "category": "rear",
+    "character_name": "小许",
+    "text": "你看我也没用，我昨天压了四次。"
+  },
+  {
+    "output_name": "rear_03",
+    "category": "rear",
+    "character_name": "小许",
+    "text": "我安全带扣两遍了。"
+  },
+  {
+    "output_name": "rear_04",
+    "category": "rear",
+    "character_name": "小许",
+    "text": "教练，他要倒到后排来吗？"
+  },
+  {
+    "output_name": "rearWang_01",
+    "category": "rearWang",
+    "character_name": "王阿姨",
+    "text": "看前面！阿姨还没买保险呢。"
+  },
+  {
+    "output_name": "rearWang_02",
+    "category": "rearWang",
+    "character_name": "王阿姨",
+    "text": "我坐后排，没带方向盘啊。"
+  },
+  {
+    "output_name": "rearWang_03",
+    "category": "rearWang",
+    "character_name": "王阿姨",
+    "text": "我帮你看着呢，你先看路。"
+  },
+  {
+    "output_name": "rearWang_04",
+    "category": "rearWang",
+    "character_name": "王阿姨",
+    "text": "回去回去，这儿没考官。"
+  },
+  {
+    "output_name": "rescue_01",
+    "category": "rescue",
+    "character_name": "张教练",
+    "text": "救回来了！我这口气也回来了。"
+  },
+  {
+    "output_name": "rescue_02",
+    "category": "rescue",
+    "character_name": "张教练",
+    "text": "能修回来就行，谁还没倒过两把。"
+  },
+  {
+    "output_name": "rescue_03",
+    "category": "rescue",
+    "character_name": "张教练",
+    "text": "行，办法比挡位多。"
+  },
+  {
+    "output_name": "reverse_01",
+    "category": "reverse",
+    "character_name": "张教练",
+    "text": "倒挡，慢慢退。"
+  },
+  {
+    "output_name": "reverse_02",
+    "category": "reverse",
+    "character_name": "张教练",
+    "text": "这回往后了，看镜子。"
+  },
+  {
+    "output_name": "reverse_03",
+    "category": "reverse",
+    "character_name": "张教练",
+    "text": "倒挡挂好了，咱再来。"
+  },
+  {
+    "output_name": "reverse_04",
+    "category": "reverse",
+    "character_name": "张教练",
+    "text": "往后退，脚底下轻点。"
+  },
+  {
+    "output_name": "right_01",
+    "category": "right",
+    "character_name": "张教练",
+    "text": "往右打，看右镜！"
+  },
+  {
+    "output_name": "right_02",
+    "category": "right",
+    "character_name": "张教练",
+    "text": "往右打，盯库角！"
+  },
+  {
+    "output_name": "right_03",
+    "category": "right",
+    "character_name": "张教练",
+    "text": "往右打，快！"
+  },
+  {
+    "output_name": "right_04",
+    "category": "right",
+    "character_name": "张教练",
+    "text": "往右打，右边！"
+  },
+  {
+    "output_name": "rush_01",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "后排都快把驾考宝典背完了。"
+  },
+  {
+    "output_name": "rush_02",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "我这杯茶，从烫嘴等到拔凉。"
+  },
+  {
+    "output_name": "rush_03",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "今天练倒库，明天才练停车。"
+  },
+  {
+    "output_name": "rush_04",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "你再坐会儿，我可收停车费了。"
+  },
+  {
+    "output_name": "rush_05",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "别人计时按秒，你按节气啊？"
+  },
+  {
+    "output_name": "rush_06",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "后面俩人，午饭要不要点上？"
+  },
+  {
+    "output_name": "rush_07",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "你是来练车，还是来坐月子的？"
+  },
+  {
+    "output_name": "rush_08",
+    "category": "rush",
+    "character_name": "张教练",
+    "text": "再等下去，咱得开夜灯了。"
+  },
+  {
+    "output_name": "start_01",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "倒挡挂好了，轻给油，往后退。"
+  },
+  {
+    "output_name": "start_02",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "脚底下那块油门，轻轻碰一下。"
+  },
+  {
+    "output_name": "start_03",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "慢慢倒，我这杯茶还没盖盖儿。"
+  },
+  {
+    "output_name": "start_04",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "先看两边镜子，再轻轻给油。"
+  },
+  {
+    "output_name": "start_05",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "往后倒，别一上来就整漂移。"
+  },
+  {
+    "output_name": "start_06",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "放松，你攥的那是方向盘。"
+  },
+  {
+    "output_name": "start_07",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "镜子调好了吧？咱慢慢退。"
+  },
+  {
+    "output_name": "start_08",
+    "category": "start",
+    "character_name": "张教练",
+    "text": "轻点儿给油，学费里可没含修车。"
+  },
+  {
+    "output_name": "stop_01",
+    "category": "stop",
+    "character_name": "张教练",
+    "text": "全进了，刹车！"
+  },
+  {
+    "output_name": "stop_02",
+    "category": "stop",
+    "character_name": "张教练",
+    "text": "全进了，停！"
+  },
+  {
+    "output_name": "stop_03",
+    "category": "stop",
+    "character_name": "张教练",
+    "text": "全进了，刹住！"
+  },
+  {
+    "output_name": "stop_04",
+    "category": "stop",
+    "character_name": "张教练",
+    "text": "全进了，踩刹车！"
+  },
+  {
+    "output_name": "straight_01",
+    "category": "straight",
+    "character_name": "张教练",
+    "text": "回正！线要平行。"
+  },
+  {
+    "output_name": "straight_02",
+    "category": "straight",
+    "character_name": "张教练",
+    "text": "回正！手松一点。"
+  },
+  {
+    "output_name": "straight_03",
+    "category": "straight",
+    "character_name": "张教练",
+    "text": "回正！看两边。"
+  },
+  {
+    "output_name": "straight_04",
+    "category": "straight",
+    "character_name": "张教练",
+    "text": "回正！别再打了。"
+  },
+  {
+    "output_name": "tightL_01",
+    "category": "tightL",
+    "character_name": "张教练",
+    "text": "左边窄，往前修。"
+  },
+  {
+    "output_name": "tightL_02",
+    "category": "tightL",
+    "character_name": "张教练",
+    "text": "左边快压线了！"
+  },
+  {
+    "output_name": "tightR_01",
+    "category": "tightR",
+    "character_name": "张教练",
+    "text": "右边窄，往前修。"
+  },
+  {
+    "output_name": "tightR_02",
+    "category": "tightR",
+    "character_name": "张教练",
+    "text": "右边快压线了！"
+  },
+  {
+    "output_name": "wrongL_01",
+    "category": "wrongL",
+    "character_name": "张教练",
+    "text": "往左！你那是另一边的左！"
+  },
+  {
+    "output_name": "wrongL_02",
+    "category": "wrongL",
+    "character_name": "张教练",
+    "text": "左边！靠你车门这边！"
+  },
+  {
+    "output_name": "wrongL_03",
+    "category": "wrongL",
+    "character_name": "张教练",
+    "text": "往左！看左镜！"
+  },
+  {
+    "output_name": "wrongR_01",
+    "category": "wrongR",
+    "character_name": "张教练",
+    "text": "往右！你那是另一边的右！"
+  },
+  {
+    "output_name": "wrongR_02",
+    "category": "wrongR",
+    "character_name": "张教练",
+    "text": "右边！拿筷子那只手呢？"
+  },
+  {
+    "output_name": "wrongR_03",
+    "category": "wrongR",
+    "character_name": "张教练",
+    "text": "往右！去右镜那边！"
+  }
+]

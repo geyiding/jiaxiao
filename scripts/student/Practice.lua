@@ -1,5 +1,6 @@
 -- Rear axle coordinates in metres. Forward is -z here, +Z in the renderer.
 local Practice = {}
+local Lines = require("student/VoiceLines")
 Practice.__index = Practice
 local abs, min, max, sin, cos = math.abs, math.min, math.max, math.sin, math.cos
 local width, nose, tail, axle, lock = .87, 3.46, .94, 2.61, .599
@@ -54,79 +55,71 @@ function Practice.new(lesson)
     return self
 end
 
-function Practice:say(who, text, panic, once)
+function Practice:say(key, panic, once)
     if once and self.events[once] then return end
     if once then self.events[once]=true end
     if panic then self.alert=1.8 end
-    self.speaker, self.line, self.untilTime = who, text, self.time + (panic and 2.5 or 2)
+    self.event,self.eventId,self.untilTime=key,(self.eventId or 0)+1,self.time+(panic and 2.5 or 2)
 end
 
-local jokes = {
-    {"张教练","库又不会让路，按啥喇叭？"}, {"王阿姨","别催，我已经坐你车上了。"},
-    {"小许","科目二还有抢答题？"}, {"张教练","再按一下，给你报个唢呐班。"},
-}
+local jokes = {"horn","hornWang","hornXu","horn"}
 function Practice:honk()
     if self.result or self.time-self.lastHorn < .7 then return false end
     local jokeIndex=self.honks%#jokes+1
     local joke=jokes[jokeIndex]
     self.lastHorn, self.honks = self.time, self.honks+1
-    self:say(joke[1],joke[2],true)
+    self:say(joke,true)
     return true
 end
 
 function Practice:shift()
     if self.result then return false end
     if self.speed~=0 then
-        self:say("张教练","车没停，想把变速箱捐了？",true)
+        self:say("badshift",true)
         return false
     end
     self.gear,self.shifts = -self.gear,self.shifts+1
-    self:say("张教练",self.gear>0 and "往前顺一把，不丢人。" or "慢点儿，咱不赶飞机。")
+    self:say(self.gear>0 and "forward" or "reverse")
     return true
 end
 
-local tips={
-    start={"倒挡挂好了，轻给油，往后退。","先别动方向，眼睛看看两边镜子。","轻点油门就够啦，咱不赶早高峰！","看到右下角的 R 没？那就是倒挡。"},
-    early={"先直退，等我喊打方向。","别急着拐，先把车往后送。","盯着库角，手先别动啊！"},
-    line={"看两边镜子，保持平行。","眼睛勤快点，左右各看一眼。","别光盯着大屏，镜子也得看！","车身直了就稳着，别来回揉方向。"},
-    forward={"往前调正，停稳再挂倒挡。","现在是前进挡，往前顺一点。","调好了就踩刹车，停稳再点挡位。"},
-}
-
--- 按驾驶阶段轮换闲聊，关键口令始终即时插入。
-function Practice:tip(stage)
-    if self.stage~=stage then self.stage,self.stageTime=stage,self.time end
-    local pool=tips[stage]
-    return "张教练",pool[1+math.floor((self.time-self.stageTime)/3.3)%#pool]
-end
-
-function Practice:advice(cues)
+function Practice:cue(cues)
+    if self.result then
+        if self.result.pass then return self.shifts>0 and "rescue" or "pass" end
+        return self.info.hit=="库底线" and "over" or "fail"
+    end
+    local event=self.untilTime and self.time<self.untilTime and self.event
     if cues==false then
-        if self.untilTime and self.time<self.untilTime then return self.speaker,self.line end
-        return nil
+        return event or nil
     end
     local i,angle = self.info,math.deg(self.yaw)
     local turning = abs(angle)>4+abs(self.speed)*3.5
     local curved = self.side~=0 and abs(angle)>65
     local early = curved and self.side*self.x>radius+.35+abs(self.speed)*.24
-    local turn = angle<0 and "往右打，看右镜里的库角！" or "往左打，看左镜里的库角！"
-    local straighten = "回正！两边的线要平行。"
-    local prepare = "车头快进线了，备刹车。"
-    if i.inside then return "张教练",self.speed==0 and "停稳了，保持住！" or "全进来了，刹住，别动！" end
+    local turn = angle<0 and "right" or "left"
+    if i.inside then return self.speed==0 and "hold" or "stop" end
     if self.gear<0 and self.speed~=0 then
-        if curved and not early and abs(self.steer)<.85 then return "张教练",turn end
-        if not turning and abs(self.steer)>.25 then return "张教练",straighten end
-        if i.nose > -1.45 then return "张教练",prepare end
+        if curved and not early and abs(self.steer)<.85 then return turn end
+        if not turning and abs(self.steer)>.25 then return "straight" end
+        if i.nose > -1.45 then return "prepare" end
     end
-    if self.untilTime and self.time<self.untilTime then return self.speaker,self.line end
-    if self.gear>0 then return self:tip("forward") end
-    if early then return self:tip("early") end
-    if turning then return "张教练",turn end
-    if abs(self.steer)>.25 then return "张教练",straighten end
+    if event then return event end
+    if self.gear>0 then return "forward" end
+    if early then return "early" end
+    if turning then return turn end
+    if abs(self.steer)>.25 then return "straight" end
     if min(i.left,i.right)<.09 and self.z>-.9 then
-        return "张教练",(i.left<i.right and "左" or "右").."边太窄，往前修一把。"
+        return i.left<i.right and "tightL" or "tightR"
     end
-    if i.nose > -1.45 then return "张教练",prepare end
-    return self:tip(self.distance<.2 and "start" or "line")
+    if i.nose > -1.45 then return "prepare" end
+    return self.distance<.2 and "start" or "line"
+end
+
+function Practice:advice(cues)
+    local key=self:cue(cues)
+    if not key then return end
+    local line=Lines[key][1]
+    return line.who,line.text
 end
 
 function Practice:step(dt, turn, gas, brake)
@@ -137,7 +130,7 @@ function Practice:step(dt, turn, gas, brake)
         self.time,self.alert = self.time+h,max(0,self.alert-h)
         self.steer = approach(self.steer,turn,h*(turn==0 and 3.6 or 2.3))
         if brake and abs(self.speed)>1.35 then
-            self:say("王阿姨","这脚刹车，把我腰治直了！",true,"brake")
+            self:say("brake",true,"brake")
         end
         self.speed = approach(self.speed,gas and not brake and self.gear*1.62 or 0,
             h*(brake and 5.4 or gas and 1.18 or 1.65))
@@ -153,11 +146,11 @@ function Practice:step(dt, turn, gas, brake)
         end
         local i=self:inspect()
         if self.distance<2.8 and self.steer*self.side<-.6 then
-            self:say("张教练",self.side==1 and "你那是另一边的右！" or "你那是另一边的左！",true,"wrong")
+            self:say(self.side==1 and "wrongR" or "wrongL",true,"wrong")
         elseif self.side==0 and self.distance>1 and self.z<-.8 then
-            self:say("小许","我科一满分，现在也想下车。",false,"first")
+            self:say("first",false,"first")
         elseif self.side~=0 and abs(self.yaw)<1 and abs(self.yaw)>.6 then
-            self:say("王阿姨","我跟着你，身子都拐过去了。",false,"corner")
+            self:say("corner",false,"corner")
         end
         self.hold = i.inside and self.speed==0 and self.hold+h or 0
         if i.hit or self.hold>=.65 then
