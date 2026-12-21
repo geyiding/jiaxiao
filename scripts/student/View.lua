@@ -14,9 +14,9 @@ local function mirror(scene,car,eyes,side)
     -- Outside mirrors sit on the front corners of the body, inside the
     -- A-pillar sight lines from the driver's eye, glass facing back toward
     -- the driver (car local +Z is forward; body half-width .87 m).
-    local px,py,pz=middle and -.026 or side*.94,middle and 1.37 or 1.02,middle and 2.113 or 2.42
+    local px,py,pz=middle and -.026 or side*1.0,middle and 1.37 or 1.05,middle and 2.113 or 2.15
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*.94,middle and 1.37 or 1.04,middle and 2.103 or 2.45)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.0,middle and 1.37 or 1.07,middle and 2.103 or 2.07)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -37,8 +37,8 @@ local function mirror(scene,car,eyes,side)
         -- Stalk up to the headliner.
         b:box(0,.46,.03,.07,.6,.05,0x1d2830)
     else
-        -- Arm from the housing in to the door.
-        b:box(-side*.13,-.03,.01,.28,.05,.06,0x111b23)
+        -- Stalk from the housing in to the body side (frame units: 1 = width).
+        b:box(-side*.27,-.035,.005,.42,.05,.06,0x111b23)
     end
     b:finish()
     local glass=Mesh.panel(frame,0,0,0,1,ratio,tex,true,1)
@@ -84,7 +84,7 @@ function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
     local aspect=w/h
-    local fov=math.max(76,math.min(104,104-(aspect-.47)*39))
+    local fov=math.max(80,math.min(104,104-(aspect-.47)*39))
     local shift=prefs.seat*.025
     local eyePos=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
     self.eyes.position=eyePos
