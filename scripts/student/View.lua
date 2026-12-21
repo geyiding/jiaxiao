@@ -17,9 +17,9 @@ local function mirror(scene,car,eyes,side)
     -- Outside mirrors sit at the front corners of the body, just ahead of the
     -- A-pillars, glass facing back toward the driver (seen through the
     -- windshield corners like a real car).
-    local px,py,pz=middle and -.026 or side*1.1,middle and 1.37 or .95,middle and 2.113 or 2.42
+    local px,py,pz=middle and -.026 or side*.97,middle and 1.37 or 1.16,middle and 2.113 or 2.35
     local width=middle and .32 or .25
-    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*1.1,middle and 1.37 or .97,middle and 2.103 or 2.35)
+    local node=Mesh.node(car,"Mirror camera",middle and -.026 or side*.97,middle and 1.37 or 1.18,middle and 2.103 or 2.28)
     local camera=node:CreateComponent("Camera")
     camera.nearClip=.04
     camera.farClip=75
@@ -87,7 +87,7 @@ function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
     local aspect=w/h
-    local fov=math.max(72,math.min(104,104-(aspect-.47)*39))
+    local fov=math.max(76,math.min(104,104-(aspect-.47)*39))
     local shift=prefs.seat*.025
     local eyePos=Vector3(mode==5 and -.152 or -.38,1.235+shift+(mode==5 and .062 or 0),1.4)
     self.eyes.position=eyePos
