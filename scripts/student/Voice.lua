@@ -52,23 +52,31 @@ function Voice:update(g,prefs,dt)
     local changed=key~=self.key
     local live=event and self.eventId~=g.eventId
     local finished=self.clock>=(self.ends or 0)
-    local interrupt=changed and (urgent[key] or g.result)
-    if live and (key=="coach" or key=="rear" or key=="rearWang" or key=="reverse" or key=="forward"
-        or key=="brake" or (key:sub(1,4)=="horn" and (self.clock>=(self.hornReady or 0)))) then
+    local urgentNow=urgent[key] and changed and key~=self.key
+    local interrupt=urgentNow or (changed and g.result)
+    -- 普通闲聊只在上一句完整播完后切换；只有方向、刹车等关键口令可以打断。
+    local priority=live and (key=="coach" or key=="rear" or key=="rearWang" or key=="reverse" or key=="forward"
+        or key=="brake")
+    if live and key:sub(1,4)=="horn" and self.clock>=(self.hornReady or 0) then
         interrupt=true
     end
-    if not self.key or interrupt or (finished and not g.result and
-        (live or (self.clock>=self.nextLine and (changed or not event)))) then
+    -- 普通闲聊不抢话：一句完整播完后再切；口令与新对话事件仍可立即进入。
+    if live and key~=self.key and key~="start" and key~="idle" and key~="rush" then
+        interrupt=true
+    end
+    if not self.key or interrupt or (finished and (priority or self.clock>=self.nextLine and (live or changed or not event))) then
         local line=self:pick(key)
         if key:sub(1,4)=="horn" then self.hornReady=self.clock+1.4 end
         self.source:Stop()
         self.line,self.key,self.eventId=line,key,g.eventId
         local duration=math.max(1,utf8.len(line.text)*.2)
         if prefs.sound then
-            local path="audio/coach/"..line.id..".ogg"
+            local coach=line.who=="张教练"
+            local path=coach and ("audio/coach/mp3/"..line.id..".mp3") or ("audio/coach/"..line.id..".ogg")
             local clip=cache:GetResource("Sound",path)
             if clip and clip.length>0 then
-                self.source:Play(clip,0,.86)
+                local rate=clip:GetFrequency()
+                self.source:Play(clip,rate,0.86)
                 duration=clip.length
             end
         end

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "primaryRouteByEnv": {},
+  "characters": {
+    "char_a0c8f9e84991": {
+      "id": "char_a0c8f9e84991",
+      "name": "张教练",
+      "aliases": [],
+      "voiceRevision": 1,
+      "binding": {
+        "kind": "registered",
+        "env": "production",
+        "projectId": "22e3e6e3-2c35-4228-a3b4-c36ce87899d4",
+        "fileId": "file-v-20261221200828-wddlr"
+      }
+    }
+  }
+}
