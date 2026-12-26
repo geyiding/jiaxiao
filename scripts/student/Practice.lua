@@ -4,6 +4,7 @@ local Lines = require("student/VoiceLines")
 Practice.__index = Practice
 local abs, min, max, sin, cos = math.abs, math.min, math.max, math.sin, math.cos
 local width, nose, tail, axle, lock = .87, 3.46, .94, 2.61, .599
+local brakeDecel = 5.4
 local radius = axle / math.tan(lock)
 Practice.radius = radius
 Practice.lessons = { "直退入库", "右倒入库", "左倒入库" }
@@ -62,13 +63,10 @@ function Practice:say(key, panic, once)
     self.event,self.eventId,self.untilTime=key,(self.eventId or 0)+1,self.time+(panic and 2.5 or 2)
 end
 
-local jokes = {"horn","hornWang","hornXu","horn"}
 function Practice:honk()
     if self.result or self.time-self.lastHorn < .7 then return false end
-    local jokeIndex=self.honks%#jokes+1
-    local joke=jokes[jokeIndex]
-    self.lastHorn, self.honks = self.time, self.honks+1
-    self:say(joke,true)
+    self.lastHorn,self.honks=self.time,self.honks+1
+    self:say("horn")
     return true
 end
 
@@ -85,34 +83,27 @@ end
 
 function Practice:cue(cues)
     if self.result then
-        if self.result.pass then return self.shifts>0 and "rescue" or "pass" end
+        if self.result.pass then return (self.adjusted or 0)>.25 and "rescue" or "pass" end
         return self.info.hit=="库底线" and "over" or "fail"
     end
-    local event=self.untilTime and self.time<self.untilTime and self.event
-    if cues==false then
-        return event or nil
+    local event=self.untilTime and self.time<self.untilTime and self.event or nil
+    if cues==false then return event end
+    if self.speed<0 then
+        local i,angle=self.info,math.deg(self.yaw)
+        -- Allow for braking distance while leaving a margin for the final simulation step.
+        local lead=.8*self.speed^2/(2*brakeDecel)
+        if i.inside or (i.nose > -lead and min(i.left,i.right,i.depth)>0) then return "stop" end
+        local curved=self.side~=0 and abs(angle)>65
+        local early=self.side*self.x>radius+.35+abs(self.speed)*.24
+        if curved and (not early or self.side*self.steer<-.6) and self.side*self.steer<.85 then
+            return self.side==1 and "right" or "left"
+        end
+        if abs(angle)<=4+abs(self.speed)*3.5 and abs(self.steer)>.25 then return "straight" end
+        if self.z>-.9 and abs(angle)<5 and min(i.left,i.right)<.09 then
+            return i.left<i.right and "tightL" or "tightR"
+        end
     end
-    local i,angle = self.info,math.deg(self.yaw)
-    local turning = abs(angle)>4+abs(self.speed)*3.5
-    local curved = self.side~=0 and abs(angle)>65
-    local early = curved and self.side*self.x>radius+.35+abs(self.speed)*.24
-    local turn = angle<0 and "right" or "left"
-    if i.inside then return self.speed==0 and "hold" or "stop" end
-    if self.gear<0 and self.speed~=0 then
-        if curved and not early and abs(self.steer)<.85 then return turn end
-        if not turning and abs(self.steer)>.25 then return "straight" end
-        if i.nose > -1.45 then return "prepare" end
-    end
-    if event then return event end
-    if self.gear>0 then return "forward" end
-    if early then return "early" end
-    if turning then return turn end
-    if abs(self.steer)>.25 then return "straight" end
-    if min(i.left,i.right)<.09 and self.z>-.9 then
-        return i.left<i.right and "tightL" or "tightR"
-    end
-    if i.nose > -1.45 then return "prepare" end
-    return self.distance<.2 and "start" or "line"
+    return event
 end
 
 function Practice:advice(cues)
@@ -133,8 +124,10 @@ function Practice:step(dt, turn, gas, brake)
             self:say("brake",true,"brake")
         end
         self.speed = approach(self.speed,gas and not brake and self.gear*1.62 or 0,
-            h*(brake and 5.4 or gas and 1.18 or 1.65))
+            h*(brake and brakeDecel or gas and 1.18 or 1.65))
         local ds = h*self.speed
+        if ds<0 then self.backed=true end
+        if ds>0 and self.backed then self.adjusted=(self.adjusted or 0)+ds end
         local da = -ds*math.tan(self.steer*lock)/axle
         self.x,self.z = self.x-ds*sin(self.yaw+da/2), self.z-ds*cos(self.yaw+da/2)
         self.yaw = math.atan(sin(self.yaw+da),cos(self.yaw+da))
@@ -145,20 +138,13 @@ function Practice:step(dt, turn, gas, brake)
             self.path[#self.path+1]={self.x,self.z}
         end
         local i=self:inspect()
-        if self.distance<2.8 and self.steer*self.side<-.6 then
-            self:say(self.side==1 and "wrongR" or "wrongL",true,"wrong")
-        elseif self.side==0 and self.distance>1 and self.z<-.8 then
-            self:say("first",false,"first")
-        elseif self.side~=0 and abs(self.yaw)<1 and abs(self.yaw)>.6 then
-            self:say("corner",false,"corner")
-        end
         self.hold = i.inside and self.speed==0 and self.hold+h or 0
         if i.hit or self.hold>=.65 then
             self.speed=0
             self.path[#self.path+1]={self.x,self.z}
             self.result = { pass=not i.hit, title=i.hit and "压线了" or "稳稳入库",
                 reason=i.hit and (i.hit.."碰线，"..(i.hit=="库底线" and "下次早点刹。" or "留意车角。"))
-                    or (self.shifts>0 and "能救回来，也是本事。" or "一把进！后排都坐直了。") }
+                    or ((self.adjusted or 0)>.25 and "能救回来，也是本事。" or "一把进！后排都坐直了。") }
         end
     end
 end

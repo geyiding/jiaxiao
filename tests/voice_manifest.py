@@ -4,7 +4,12 @@ import json
 from lupa.lua54 import LuaRuntime
 
 root = Path(__file__).resolve().parents[1]
-groups = LuaRuntime().execute((root / "scripts/student/VoiceLines.lua").read_text(encoding="utf8"))
+lua = LuaRuntime()
+groups = {}
+for module in ("VoiceLines", "RoadLines"):
+    table = lua.execute((root / f"scripts/student/{module}.lua").read_text(encoding="utf8"))
+    assert not groups.keys() & set(table.keys())
+    groups.update(table.items())
 lines = []
 for key in sorted(groups):
     for n in range(1, len(groups[key]) + 1):

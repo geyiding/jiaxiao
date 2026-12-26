@@ -1,8 +1,10 @@
 local Lines=require("student/VoiceLines")
+local RoadLines=require("student/RoadLines")
 local Voice={}
+local praise={redGood=true,pedGood=true,goodSignal=true,speedGood=true,passCar=true,safeGap=true}
 Voice.__index=Voice
-local urgent={right=true,left=true,straight=true,stop=true,hold=true,prepare=true,
-    tightL=true,tightR=true,wrongL=true,wrongR=true,badshift=true}
+local urgent={right=true,left=true,straight=true,tightL=true,tightR=true,stop=true}
+local social={coach=true,rear=true,rearWang=true,horn=true,brake=true}
 
 function Voice.new(scene)
     local source=scene:CreateChild("Driving dialogue"):CreateComponent("SoundSource")
@@ -13,14 +15,14 @@ end
 function Voice:stop()
     self.source:Stop()
     if self.game then self.game.talking=nil end
-    self.key,self.line=nil,nil
+    self.line,self.key,self.reaction=nil,nil,nil
 end
 
 function Voice:pick(key)
     local bag=self.bags[key]
     if not bag or #bag==0 then
         bag={}
-        for i,line in ipairs(Lines[key]) do
+        for i,line in ipairs(RoadLines[key] or Lines[key]) do
             local j=math.random(i)
             bag[i]=bag[j]
             bag[j]=line
@@ -36,54 +38,82 @@ end
 function Voice:update(g,prefs,dt)
     if self.game~=g then
         self:stop()
-        self.game,self.idle,self.eventId=g,0,nil
+        self.game,self.eventId,self.result=g,nil,nil
+        self.previous,self.ready,self.quiet,self.socialReady,self.ends=nil,{},0,0,nil
+        self.praiseReady=0
     end
     self.clock=self.clock+dt
-    self.idle=g.speed==0 and self.idle+dt or 0
-    if not prefs.cues then
-        if self.key then self:stop() end
+    local now=self.clock
+    if g.road then
+        local event=g.pending
+        g.pending=nil
+        if self.line and (now>=self.ends or not prefs.cues) then self:stop() end
+        if not event or not prefs.cues then return end
+        local key,p=event.key,event.priority
+        if praise[key] and now<self.praiseReady then return end
+        if g.result and self.line and (self.key=="bumpFast" or self.key=="bumpSoft") then return end
+        if key=="bumpSoft" and self.line then return end
+        if p<5 and now<(self.ready[key] or 0) then return end
+        -- A fresh correction gets a shorter pause than banter. Neither queues up.
+        local ready=p==3 and self.ends and self.ends+.55 or self.quiet
+        if p<4 and (self.line or now<ready) then return end
+        if p==4 and self.line and self.priority>=4 and key~="rider" and key~="pedWarn" and key~="redWarn" then return end
+        self.priority=p
+        self:play(g,prefs,key)
+        self.quiet=self.ends+(p>=4 and 1.3 or 2.6)
+        if praise[key] then self.praiseReady=self.ends+12 end
+        self.ready[key]=now+(praise[key] and 55 or p>=4 and 6 or 15)
         return
     end
     local key=g:cue(true)
-    local event=key==g.event and g.time<g.untilTime
-    if self.idle>6 and not event and not g.result and not g.info.inside then
-        key=self.idle>15 and "rush" or "idle"
+    local fresh=g.eventId~=self.eventId
+    local changed=self.previous~=key
+    self.previous,self.eventId=key,g.eventId
+    if self.line and (now>=self.ends or not prefs.cues) then self:stop() end
+
+    -- Consume events even while muted or busy. Never replay stale advice.
+    if g.result then
+        if self.result==g.result then return end
+        self.result=g.result
+        if self.key=="stop" and g.result.pass then return end
+    elseif urgent[key] then
+        if not changed or now<(self.ready[key] or 0) then return end
+        if key~="stop" and self.key=="stop" then return end
+    else
+        if not key or not fresh or self.line or now<self.quiet then return end
+        if social[key] and now<(self.socialReady or 0) then return end
+        if now<(self.ready[key] or 0) then return end
+        if key=="forward" and not g.backed then return end
+        if key=="reverse" and (g.adjusted or 0)<.25 then return end
+        if key=="brake" and (g.info.inside or g.info.nose>-.9) then return end
     end
-    local changed=key~=self.key
-    local live=event and self.eventId~=g.eventId
-    local finished=self.clock>=(self.ends or 0)
-    local urgentNow=urgent[key] and changed and key~=self.key
-    local interrupt=urgentNow or (changed and g.result)
-    -- 普通闲聊只在上一句完整播完后切换；只有方向、刹车等关键口令可以打断。
-    local priority=live and (key=="coach" or key=="rear" or key=="rearWang" or key=="reverse" or key=="forward"
-        or key=="brake")
-    if live and key:sub(1,4)=="horn" and self.clock>=(self.hornReady or 0) then
-        interrupt=true
+    if not prefs.cues then return end
+
+    self:play(g,prefs,key)
+    self.quiet=self.ends+3
+    self.ready[key]=now+(key=="stop" and 1.8 or urgent[key] and 3 or 12)
+    if social[key] then self.socialReady=now+18 end
+end
+
+function Voice:play(g,prefs,key)
+    self:stop()
+    local line=self:pick(key)
+    self.line,self.key,g.talking=line,key,line.who
+    if g.road and line.who=="张教练" then
+        local repeatFault=key:sub(1,5)=="again"
+        local fixed=key:sub(1,5)=="fixed"
+        self.reaction=repeatFault and "摇头" or fixed and "点头" or nil
+        g.coachMotion,g.motionAt=self.reaction,g.time
     end
-    -- 普通闲聊不抢话：一句完整播完后再切；口令与新对话事件仍可立即进入。
-    if live and key~=self.key and key~="start" and key~="idle" and key~="rush" then
-        interrupt=true
-    end
-    if not self.key or interrupt or (finished and (priority or self.clock>=self.nextLine and (live or changed or not event))) then
-        local line=self:pick(key)
-        if key:sub(1,4)=="horn" then self.hornReady=self.clock+1.4 end
-        self.source:Stop()
-        self.line,self.key,self.eventId=line,key,g.eventId
-        local duration=math.max(1,utf8.len(line.text)*.2)
-        if prefs.sound then
-            local coach=line.who=="张教练"
-            local path=coach and ("audio/coach/mp3/"..line.id..".mp3") or ("audio/coach/"..line.id..".ogg")
-            local clip=cache:GetResource("Sound",path)
-            if clip and clip.length>0 then
-                local rate=clip:GetFrequency()
-                self.source:Play(clip,rate,0.86)
-                duration=clip.length
-            end
+    local duration=line.duration
+    if prefs.sound then
+        local clip=cache:GetResource("Sound","audio/coach/"..line.id..".ogg")
+        if clip and clip.length>0 then
+            self.source:Play(clip,clip:GetFrequency(),.86)
+            duration=clip.length
         end
-        self.ends=self.clock+duration
-        self.nextLine=self.ends+(urgent[key] and .45 or (self.idle>6 and 2.8 or 1.2))
     end
-    g.talking=self.clock<self.ends and self.line.who or nil
+    self.ends=self.clock+duration
 end
 
 return Voice

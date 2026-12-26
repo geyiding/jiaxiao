@@ -1,14 +1,14 @@
 package.path = "scripts/?.lua;"..package.path
 local Practice = require("student/Practice")
-local function run(lesson,delay)
+local function run(lesson,delay,brakeDelay)
     local g=Practice.new(lesson)
     local start,release,stop=math.huge,math.huge,math.huge
     for _=1,1200 do
         g:honk()
-        local _,cue=g:advice()
-        if cue:find(lesson==2 and "往右打" or "往左打") then start=math.min(start,g.time+delay) end
-        if cue:find("回正") then release=math.min(release,g.time+delay) end
-        if cue:find("全进") then stop=math.min(stop,g.time+delay) end
+        local cue=g:cue(true)
+        if cue==(lesson==2 and "right" or "left") then start=math.min(start,g.time+delay) end
+        if cue=="straight" then release=math.min(release,g.time+delay) end
+        if cue=="stop" then stop=math.min(stop,g.time+(brakeDelay or delay)) end
         g:step(.016,g.time>=start and g.time<release and g.side or 0,true,g.time>=stop)
         if g.result then break end
     end
@@ -19,6 +19,8 @@ local function run(lesson,delay)
 end
 for lesson=1,3 do
     for _,d in ipairs({0,.15,.25,.4}) do run(lesson,d) end
+    run(lesson,.4,.5)
+    run(lesson,.4,.55)
 end
 local g=Practice.new(1)
 assert(g:advice(false)==nil)
@@ -39,4 +41,4 @@ end
 local failed=Practice.new(1)
 for _=1,150 do failed:step(.1,0,true,false) end
 assert(not failed.result.pass and failed.info.hit=="库底线")
-print("PASS: 12 cue-driven runs, 8 boundaries, angled corner, overrun, shift and stop")
+print("PASS: 18 cue-driven runs, 8 boundaries, angled corner, overrun, shift and stop")

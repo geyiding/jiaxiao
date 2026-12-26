@@ -1,8 +1,9 @@
 -- Repeatable viewpoints for visual inspection with -screenshot-frame.
 local app=require("student/Game")
-local Practice=require("student/Practice")
-app.prefs.guided=true
-if app.page then app.action("skip") end
+if app.page then
+    app.prefs.roadTrained=true
+    app.action("skip")
+end
 V.atFrame(3,function()
     local m=app.view.mirrors
     V.assertNear(app.view.eyes.position.x,-.38,.001,"驾驶位在方向盘后方")
@@ -38,11 +39,8 @@ end)
 V.atFrame(45,function()
     app.action("lesson2")
     local g=app.g
-    for _=1,215 do
-        local turn=g.x<Practice.radius+.35 and math.abs(g.yaw)>.06
-        g:step(.025,turn and 1 or 0,true,false)
-    end
-    V.assert(g.distance>7 and not g.result,"Approach right bay")
+    for _=1,100 do g:step(.025,0,true,false) end
+    V.assert(g.distance>7 and not g.result,"Approach intersection")
     switch(3)
 end)
 V.atFrame(48,function() checkGlass(3) end)
@@ -50,6 +48,6 @@ V.atFrame(55,function()
     app.action("reset")
     app.action("pause")
     app.action("lesson1")
-    for _=1,90 do app.g:step(.1,0,true,false) end
-    V.assert(app.g.info.hit=="库底线","Finish beyond stripe")
+    for _=1,70 do app.g:step(.1,0,true,false) end
+    V.assert(app.g.history[#app.g.history]=="闯红灯","Crossed a red light")
 end)

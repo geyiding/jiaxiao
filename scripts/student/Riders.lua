@@ -59,24 +59,39 @@ local function rider(car,id,name,x,y,z,neck,offset,mask)
 end
 
 function Riders.create(car)
-    local people={
-        rider(car,"zhang","张教练",.395,.689,1.257,.5064,.003,1),
-        rider(car,"wang","王阿姨",-.245,.73,.428,.4334,.012,3),
-        rider(car,"xu","小许",.245,.701,.43,.4809,.008,3),
-    }
-    local time=0
+    local people={}
+    local elapsed=0
+    local start=time.frameNumber
     return function(g,mode)
-        local dt=math.max(0,math.min(g.time-time,.1))
-        time=g.time
-        for i,p in ipairs(people) do
+        -- Warm the rear seats in mirror order. The coach is only visible
+        -- when turning around, so keep the first windshield upload small.
+        local frame=time.frameNumber-start
+        if not people[2] and (frame>=2 or mode==2 or mode==5) then
+            people[2]=rider(car,"wang","王阿姨",-.245,.73,.428,.4334,.012,34)
+        end
+        if not people[3] and (frame>=3 or mode==2 or mode==5) then
+            people[3]=rider(car,"xu","小许",.245,.701,.43,.4809,.008,34)
+        end
+        if not people[1] and (frame>=8 or mode>=4) then
+            people[1]=rider(car,"zhang","张教练",.395,.689,1.257,.5064,.003,32)
+        end
+        local dt=math.max(0,math.min(g.time-elapsed,.1))
+        elapsed=g.time
+        for i,p in pairs(people) do
             local speaking=g.talking==p.name
             local t=g.time+i*1.27
-            local panic=g.alert>0 or g.info.hit~=nil
+            local panic=g.alert>0 or g.info.hit~=nil or (g.shake or 0)>.16
             local target=i==1 and ((mode==4 or speaking) and -66 or -23) or (i==2 and 9 or -13)
             if mode==5 and i~=1 then target=i==2 and 18 or -18 end
             p.yaw=p.yaw+(target-p.yaw)*math.min(1,dt*6)
             local nod=speaking and math.sin(t*11)*2 or math.sin(t*2)
-            p.head.rotation=Quaternion(nod+(panic and -6 or 0),p.yaw+math.sin(t*1.6)*4,math.cos(t)*2-g.steer*4)
+            local gesture=0
+            if i==1 and speaking and g.coachMotion then
+                local age=g.time-g.motionAt
+                local emphasis=math.sin(math.min(1,age/1.4)*math.pi)*math.sin(age*12)
+                if g.coachMotion=="点头" then nod=nod+emphasis*11 else gesture=emphasis*18 end
+            end
+            p.head.rotation=Quaternion(nod+(panic and -6 or 0),p.yaw+gesture+math.sin(t*1.6)*4,math.cos(t)*2-g.steer*4)
             p.root.rotation=Quaternion(panic and 4 or math.sin(t*1.3)*.6,i==1 and -12 or 0,-g.steer*3)
             p.face:SetMorphWeight("Blink",math.max(0,1-math.abs(t%3.9-1.5)*12))
             p.face:SetMorphWeight("Talk",speaking and (.23+.21*math.sin(t*26)) or (panic and .24 or 0))

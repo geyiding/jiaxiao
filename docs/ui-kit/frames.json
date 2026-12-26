@@ -1,0 +1,1010 @@
+[
+ {
+  "sheet": "buttons",
+  "id": "yellow",
+  "x": 9,
+  "y": 62,
+  "w": 309,
+  "h": 130,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "green",
+  "x": 320,
+  "y": 62,
+  "w": 307,
+  "h": 130,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "blue",
+  "x": 627,
+  "y": 62,
+  "w": 308,
+  "h": 130,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "navy",
+  "x": 936,
+  "y": 62,
+  "w": 310,
+  "h": 130,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "red",
+  "x": 9,
+  "y": 252,
+  "w": 309,
+  "h": 128,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "orange",
+  "x": 319,
+  "y": 252,
+  "w": 308,
+  "h": 129,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "cream",
+  "x": 627,
+  "y": 252,
+  "w": 308,
+  "h": 129,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "disabled",
+  "x": 936,
+  "y": 252,
+  "w": 310,
+  "h": 129,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "midYellow",
+  "x": 31,
+  "y": 438,
+  "w": 284,
+  "h": 152,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "midBlue",
+  "x": 335,
+  "y": 438,
+  "w": 283,
+  "h": 152,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "midGreen",
+  "x": 637,
+  "y": 438,
+  "w": 282,
+  "h": 152,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "midNavy",
+  "x": 938,
+  "y": 438,
+  "w": 285,
+  "h": 152,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "roundYellow",
+  "x": 70,
+  "y": 618,
+  "w": 210,
+  "h": 215,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "roundRed",
+  "x": 369,
+  "y": 617,
+  "w": 212,
+  "h": 216,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "roundBlue",
+  "x": 671,
+  "y": 617,
+  "w": 213,
+  "h": 216,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "roundDark",
+  "x": 971,
+  "y": 617,
+  "w": 213,
+  "h": 217,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "squareYellow",
+  "x": 60,
+  "y": 857,
+  "w": 227,
+  "h": 222,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "squareGreen",
+  "x": 361,
+  "y": 857,
+  "w": 226,
+  "h": 222,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "squareBlue",
+  "x": 664,
+  "y": 857,
+  "w": 226,
+  "h": 222,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "squareDark",
+  "x": 967,
+  "y": 857,
+  "w": 227,
+  "h": 222,
+  "size": 96
+ },
+ {
+  "sheet": "buttons",
+  "id": "tabGold",
+  "x": 14,
+  "y": 1116,
+  "w": 302,
+  "h": 104,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "tabDark",
+  "x": 322,
+  "y": 1116,
+  "w": 303,
+  "h": 104,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "tabIvory",
+  "x": 628,
+  "y": 1116,
+  "w": 303,
+  "h": 104,
+  "size": 208
+ },
+ {
+  "sheet": "buttons",
+  "id": "tabGrey",
+  "x": 937,
+  "y": 1116,
+  "w": 303,
+  "h": 104,
+  "size": 208
+ },
+ {
+  "sheet": "driving",
+  "id": "coach",
+  "x": 17,
+  "y": 102,
+  "w": 300,
+  "h": 197,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "angry",
+  "x": 322,
+  "y": 102,
+  "w": 301,
+  "h": 197,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "passenger",
+  "x": 628,
+  "y": 102,
+  "w": 303,
+  "h": 198,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "praise",
+  "x": 936,
+  "y": 102,
+  "w": 302,
+  "h": 197,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "warning",
+  "x": 14,
+  "y": 413,
+  "w": 302,
+  "h": 108,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "success",
+  "x": 322,
+  "y": 413,
+  "w": 301,
+  "h": 106,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "notice",
+  "x": 629,
+  "y": 412,
+  "w": 301,
+  "h": 109,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "status",
+  "x": 937,
+  "y": 412,
+  "w": 305,
+  "h": 108,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "winRibbon",
+  "x": 9,
+  "y": 671,
+  "w": 302,
+  "h": 162,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "retryRibbon",
+  "x": 321,
+  "y": 671,
+  "w": 300,
+  "h": 162,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "notebook",
+  "x": 632,
+  "y": 636,
+  "w": 296,
+  "h": 225,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "clipboard",
+  "x": 951,
+  "y": 612,
+  "w": 284,
+  "h": 247,
+  "size": 240
+ },
+ {
+  "sheet": "driving",
+  "id": "steeringCup",
+  "x": 5,
+  "y": 905,
+  "w": 315,
+  "h": 304,
+  "size": 180
+ },
+ {
+  "sheet": "driving",
+  "id": "ribbonMedal",
+  "x": 342,
+  "y": 902,
+  "w": 251,
+  "h": 309,
+  "size": 180
+ },
+ {
+  "sheet": "driving",
+  "id": "car",
+  "x": 612,
+  "y": 924,
+  "w": 342,
+  "h": 252,
+  "size": 180
+ },
+ {
+  "sheet": "driving",
+  "id": "wheelStar",
+  "x": 961,
+  "y": 914,
+  "w": 276,
+  "h": 281,
+  "size": 180
+ },
+ {
+  "sheet": "icons",
+  "id": "settings",
+  "x": 23,
+  "y": 25,
+  "w": 194,
+  "h": 195,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "close",
+  "x": 253,
+  "y": 42,
+  "w": 162,
+  "h": 163,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "back",
+  "x": 444,
+  "y": 39,
+  "w": 174,
+  "h": 168,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "home",
+  "x": 641,
+  "y": 35,
+  "w": 185,
+  "h": 173,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "pause",
+  "x": 871,
+  "y": 44,
+  "w": 149,
+  "h": 162,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "play",
+  "x": 1084,
+  "y": 44,
+  "w": 143,
+  "h": 162,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "replay",
+  "x": 26,
+  "y": 247,
+  "w": 175,
+  "h": 179,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "next",
+  "x": 244,
+  "y": 259,
+  "w": 166,
+  "h": 154,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "help",
+  "x": 453,
+  "y": 243,
+  "w": 136,
+  "h": 183,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "info",
+  "x": 690,
+  "y": 247,
+  "w": 78,
+  "h": 177,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "check",
+  "x": 847,
+  "y": 262,
+  "w": 179,
+  "h": 156,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "addSilver",
+  "x": 1062,
+  "y": 252,
+  "w": 169,
+  "h": 171,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "sound",
+  "x": 25,
+  "y": 473,
+  "w": 185,
+  "h": 153,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "mute",
+  "x": 236,
+  "y": 473,
+  "w": 163,
+  "h": 153,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "music",
+  "x": 443,
+  "y": 470,
+  "w": 153,
+  "h": 155,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "noMusic",
+  "x": 638,
+  "y": 469,
+  "w": 164,
+  "h": 158,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "vibrate",
+  "x": 836,
+  "y": 473,
+  "w": 193,
+  "h": 154,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "silent",
+  "x": 1048,
+  "y": 472,
+  "w": 182,
+  "h": 155,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "star",
+  "x": 25,
+  "y": 666,
+  "w": 178,
+  "h": 168,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "emptyStar",
+  "x": 234,
+  "y": 669,
+  "w": 171,
+  "h": 163,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "cup",
+  "x": 425,
+  "y": 664,
+  "w": 185,
+  "h": 175,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "medal",
+  "x": 641,
+  "y": 652,
+  "w": 156,
+  "h": 191,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "gift",
+  "x": 837,
+  "y": 663,
+  "w": 185,
+  "h": 174,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "coin",
+  "x": 1052,
+  "y": 665,
+  "w": 177,
+  "h": 177,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "timer",
+  "x": 22,
+  "y": 859,
+  "w": 174,
+  "h": 203,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "podium",
+  "x": 221,
+  "y": 872,
+  "w": 187,
+  "h": 179,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "tasks",
+  "x": 435,
+  "y": 865,
+  "w": 158,
+  "h": 187,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "calendar",
+  "x": 631,
+  "y": 872,
+  "w": 175,
+  "h": 180,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "share",
+  "x": 838,
+  "y": 885,
+  "w": 175,
+  "h": 151,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "video",
+  "x": 1044,
+  "y": 873,
+  "w": 191,
+  "h": 180,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "plus",
+  "x": 29,
+  "y": 1079,
+  "w": 172,
+  "h": 165,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "minus",
+  "x": 237,
+  "y": 1123,
+  "w": 163,
+  "h": 77,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "lock",
+  "x": 437,
+  "y": 1070,
+  "w": 153,
+  "h": 173,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "unlock",
+  "x": 631,
+  "y": 1069,
+  "w": 154,
+  "h": 174,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "pin",
+  "x": 846,
+  "y": 1066,
+  "w": 134,
+  "h": 182,
+  "size": 92
+ },
+ {
+  "sheet": "icons",
+  "id": "idCard",
+  "x": 1020,
+  "y": 1090,
+  "w": 214,
+  "h": 144,
+  "size": 92
+ },
+ {
+  "sheet": "panels",
+  "id": "dash",
+  "x": 43,
+  "y": 36,
+  "w": 505,
+  "h": 249,
+  "size": 444
+ },
+ {
+  "sheet": "panels",
+  "id": "paper",
+  "x": 584,
+  "y": 36,
+  "w": 505,
+  "h": 249,
+  "size": 444
+ },
+ {
+  "sheet": "panels",
+  "id": "steel",
+  "x": 1124,
+  "y": 40,
+  "w": 506,
+  "h": 243,
+  "size": 444
+ },
+ {
+  "sheet": "panels",
+  "id": "board",
+  "x": 49,
+  "y": 290,
+  "w": 488,
+  "h": 279,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "license",
+  "x": 589,
+  "y": 335,
+  "w": 493,
+  "h": 226,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "console",
+  "x": 1113,
+  "y": 316,
+  "w": 520,
+  "h": 252,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "well",
+  "x": 39,
+  "y": 594,
+  "w": 512,
+  "h": 180,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "ivory",
+  "x": 582,
+  "y": 595,
+  "w": 509,
+  "h": 179,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "sand",
+  "x": 1123,
+  "y": 594,
+  "w": 510,
+  "h": 180,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "goldPlate",
+  "x": 30,
+  "y": 797,
+  "w": 521,
+  "h": 116,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "metalPlate",
+  "x": 574,
+  "y": 797,
+  "w": 524,
+  "h": 116,
+  "size": 280
+ },
+ {
+  "sheet": "panels",
+  "id": "hazardPlate",
+  "x": 1120,
+  "y": 797,
+  "w": 522,
+  "h": 116,
+  "size": 280
+ },
+ {
+  "sheet": "widgets",
+  "id": "slot",
+  "x": 39,
+  "y": 59,
+  "w": 321,
+  "h": 91,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "silverSlot",
+  "x": 389,
+  "y": 59,
+  "w": 321,
+  "h": 91,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "blackSlot",
+  "x": 739,
+  "y": 59,
+  "w": 321,
+  "h": 91,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "goldSlot",
+  "x": 1089,
+  "y": 59,
+  "w": 321,
+  "h": 91,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "progressGold",
+  "x": 40,
+  "y": 212,
+  "w": 316,
+  "h": 75,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "progressGreen",
+  "x": 391,
+  "y": 212,
+  "w": 316,
+  "h": 75,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "progressBlue",
+  "x": 741,
+  "y": 212,
+  "w": 316,
+  "h": 75,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "progressRed",
+  "x": 1091,
+  "y": 213,
+  "w": 319,
+  "h": 74,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "switchOn",
+  "x": 60,
+  "y": 357,
+  "w": 275,
+  "h": 161,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "switchOff",
+  "x": 409,
+  "y": 357,
+  "w": 277,
+  "h": 161,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "silverDial",
+  "x": 794,
+  "y": 329,
+  "w": 210,
+  "h": 215,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "goldDial",
+  "x": 1139,
+  "y": 329,
+  "w": 212,
+  "h": 216,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "box",
+  "x": 118,
+  "y": 566,
+  "w": 159,
+  "h": 159,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "tickBox",
+  "x": 465,
+  "y": 566,
+  "w": 164,
+  "h": 162,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "radio",
+  "x": 818,
+  "y": 568,
+  "w": 155,
+  "h": 159,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "radioOn",
+  "x": 1163,
+  "y": 566,
+  "w": 160,
+  "h": 163,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "dot",
+  "x": 131,
+  "y": 781,
+  "w": 125,
+  "h": 127,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "badge",
+  "x": 409,
+  "y": 783,
+  "w": 266,
+  "h": 124,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "focus",
+  "x": 752,
+  "y": 768,
+  "w": 292,
+  "h": 149,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "portrait",
+  "x": 1142,
+  "y": 742,
+  "w": 202,
+  "h": 203,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "divider",
+  "x": 36,
+  "y": 993,
+  "w": 321,
+  "h": 31,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "hazard",
+  "x": 386,
+  "y": 989,
+  "w": 323,
+  "h": 39,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "tireBolt",
+  "x": 833,
+  "y": 946,
+  "w": 127,
+  "h": 128,
+  "size": 132
+ },
+ {
+  "sheet": "widgets",
+  "id": "tread",
+  "x": 1090,
+  "y": 965,
+  "w": 319,
+  "h": 91,
+  "size": 132
+ }
+]

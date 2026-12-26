@@ -1,64 +1,60 @@
 local app=require("student/Game")
-local lines=require("student/VoiceLines")
+if app.page then
+    app.prefs.roadTrained=true
+    app.action("skip")
+end
 local v=app.voice
-app.prefs.guided,app.prefs.sound,app.prefs.cues=true,true,true
-if app.page then app.action("skip") end
 local records=require("student/Records")
 local save=records.save
 function records.save(p) return save(p,"saves/voice-validation.json") end
-V.atFrame(7,function()
-    V.assert(v.key=="start" and v.source:IsPlaying(),"Opening dialogue plays")
-    local seen={}
-    for _=1,#lines.idle do
-        local id=v:pick("idle").id
-        V.assert(not seen[id],"No repeated idle line")
-        seen[id]=true
-    end
+app.prefs.sound,app.prefs.cues=true,true
+V.atFrame(6,function()
+    V.assert(not v.line and not v.source:IsPlaying(),"No idle chatter")
     app.action("view4")
 end)
-V.atFrame(12,function()
-    V.assert(v.key=="coach" and app.g.talking=="张教练" and v.source:IsPlaying(),"Coach responds")
+V.atFrame(11,function()
+    V.assert(v.key=="roadCoach" and app.g.talking=="张教练" and v.source:IsPlaying(),"Coach responds")
     app.action("view5")
 end)
-V.atFrame(16,function()
-    V.assert(v.key=="rear" and app.g.talking=="小许","Rear passenger responds")
-    app.g.info.inside=true
-    app.g.speed=-1
-    v:update(app.g,app.prefs,.01)
-    V.assert(v.key=="stop" and v.source:IsPlaying(),"Stop interrupts banter")
+V.atFrame(15,function()
+    V.assert(v.key=="roadCoach","Rear passengers wait")
+    app.action("view0")
+    app.g.distance,app.g.speed,app.g.time=53,6,2
+    app.g:updateWorld(0)
+    app.g:step(.02,0,false,false)
+    v:update(app.g,app.prefs,.02)
+    V.assert(v.key=="redWarn" and v.source:IsPlaying(),"Traffic warning takes priority")
     app.action("pause")
-    V.assert(not v.source:IsPlaying(),"Pause cuts sound")
+    V.assert(not v.source:IsPlaying(),"Pause cuts voice")
     app.action("sound")
     app.action("pause")
     app.action("reset")
+    app.action("horn")
 end)
 V.atFrame(20,function()
-    V.assert(not v.source:IsPlaying() and v.line~=nil,"Captions while muted")
+    V.assert(not v.source:IsPlaying() and v.key=="roadHorn","Captions while muted")
     app.action("pause")
     app.action("sound")
     app.action("cues")
     app.action("pause")
+    app.action("view4")
 end)
 V.atFrame(25,function()
     V.assert(not v.source:IsPlaying() and not v.line,"Cues disabled")
     app.action("pause")
     app.action("cues")
     app.action("pause")
+    app.action("reset")
     app.action("view4")
 end)
-V.atFrame(46,function()
-    V.assert(v.key=="coach" and v.source:IsPlaying(),"Resumed after toggles")
+V.atFrame(42,function()
+    V.assert(v.key=="roadCoach" and v.source:IsPlaying(),"Restored")
     V.assert(app.view.car:GetChild("张教练"):GetChild("Head"):GetComponent("AnimatedModel"):GetMorphWeight("Talk")>0,"Mouth animates")
 end)
-V.atFrame(50,function()
-    app.action("horn")
-    v:update(app.g,app.prefs,.01)
-    V.assert(v.key=="horn" and v.source:IsPlaying(),"Horn prompts an immediate retort")
+V.atFrame(49,function()
     app.action("reset")
-    v:update(app.g,app.prefs,.01)
-    for _=1,90 do v:update(app.g,app.prefs,.1) end
-    V.assert(v.key=="idle","First idle prompt")
-    for _=1,130 do v:update(app.g,app.prefs,.1) end
-    V.assert(v.key=="rush","Escalating idle prompt")
-    app.action("view4")
+    app.action("view5")
+end)
+V.atFrame(54,function()
+    V.assert((v.key=="rearXu" or v.key=="rearAunt") and v.source:IsPlaying(),"Passenger responds")
 end)

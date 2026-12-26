@@ -4,7 +4,7 @@ local keys={"seat","left","center","right"}
 
 function Records.load(path)
     path=path or defaultPath
-    local p={seat=0,left=0,center=0,right=0,sound=true,cues=true,best={}}
+    local p={seat=0,left=0,center=0,right=0,sound=true,cues=true,best={},roadBest={},completed={}}
     if not fileSystem:FileExists(path) then return p end
     local f=File(path,FILE_READ)
     if not f:IsOpen() then return p end
@@ -13,6 +13,21 @@ function Records.load(path)
     local ok,data=pcall(cjson.decode,raw)
     if not ok or type(data)~="table" then return p end
     p.guided=data.guided==true
+    p.roadGuided=data.roadGuided==true
+    p.roadTrained=data.roadTrained==true
+    if type(data.completed)=="table" then
+        for i=1,3 do
+            local k=tostring(i)
+            if data.completed[k]==true then p.completed[k]=true end
+        end
+    end
+    if type(data.roadBest)=="table" then
+        for i=1,3 do
+            local k=tostring(i)
+            local n=data.roadBest[k]
+            if type(n)=="number" and n>=0 and n<=100 then p.roadBest[k]=math.floor(n) end
+        end
+    end
     p.sound=data.sound~=false
     p.cues=data.cues~=false
     for _,key in ipairs(keys) do

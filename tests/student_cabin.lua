@@ -2,7 +2,7 @@ local app=require("student/Game")
 local records=require("student/Records")
 local save=records.save
 function records.save(p) return save(p,"saves/cabin-"..graphics.width..".json") end
-app.page=1
+app.beginGuide()
 app.prefs.seat=0
 app.prefs.cues=true
 app.view.mode=nil

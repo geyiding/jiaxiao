@@ -1,5 +1,5 @@
 local Mesh=require("student/Mesh")
-local Yard=require("student/Yard")
+local City=require("student/City")
 local Cabin=require("student/Cabin")
 local View={}
 View.__index=View
@@ -53,23 +53,23 @@ local function mirror(scene,car,eyes,side)
         pos=Vector3(px,py,pz),width=width,height=width*ratio,middle=middle,visible=false}
 end
 
-function View.new()
+function View.new(g)
     local self=setmetatable({},View)
     local scene=Scene()
     self.scene=scene
     scene:CreateComponent("Octree")
     local zone=scene:CreateComponent("Zone")
-    zone.boundingBox=BoundingBox(-125,125)
-    zone.fogColor=Color(.53,.82,.98)
-    zone.fogStart=17
-    zone.fogEnd=52
-    zone.ambientColor=Color(.79,.79,.81)
+    zone.boundingBox=BoundingBox(-900,900)
+    zone.fogColor=Color(.42,.76,.99)
+    zone.fogStart=46
+    zone.fogEnd=164
+    zone.ambientColor=Color(.88,.86,.85)
     local sun=Mesh.node(scene,"Windshield daylight")
     sun.rotation=Quaternion(35,132,0)
     local key=sun:CreateComponent("Light")
     key.lightType=LIGHT_DIRECTIONAL
     key.color=Color(.69,.63,.54)
-    Yard.build(scene)
+    self.city=City.build(scene,g)
     self.car=Mesh.node(scene,"Training car 02")
     self.updateCabin=Cabin.create(self.car)
     -- 车尾摄像头只拍场地和车身外侧，避免中控屏递归反射。
@@ -107,7 +107,7 @@ function View.new()
     self.eyes=Mesh.node(self.car,"Driver eyes")
     self.camera=self.eyes:CreateComponent("Camera")
     self.camera.nearClip=.018
-    self.camera.farClip=75
+    self.camera.farClip=105
     self.camera.viewMask=1
     self.mirrors={}
     for s=-1,1 do self.mirrors[s+2]=mirror(scene,self.car,self.eyes,s) end
@@ -127,6 +127,9 @@ end
 function View:layout(mode,prefs)
     local w,h=graphics.width,graphics.height
     self.width,self.height,self.mode=w,h,mode
+    -- Passenger meshes live on bit 32. Only rear passengers also need bit 2
+    -- for the interior mirror. Do not skin or draw them through the windshield.
+    self.camera.viewMask=mode>=4 and 33 or 1
     local aspect=w/h
     local fov=80
     local shift=prefs.seat*.025
@@ -152,7 +155,7 @@ function View:layout(mode,prefs)
         fov=aspect<1 and 105 or 52
         yaw,pitch=178,12
     else
-        yaw,pitch=9,12
+        yaw,pitch=8,9
         fov=math.deg(2*math.atan(math.max(.59,1.39/aspect)))
     end
     self.camera.fov=fov
@@ -171,6 +174,15 @@ function View:layout(mode,prefs)
             x1,y1=math.max(x1,x*w),math.max(y1,y*h)
         end end
         self.screen={x=x0,y=y0,w=x1-x0,h=y1-y0}
+        local function onGlass(point)
+            local x,y=project(point-eyePos,fwd,right,up,tanV,aspect)
+            return x*w,y*h
+        end
+        local hx,hy=onGlass(Cabin.horn)
+        local edge=onGlass(Cabin.horn+Vector3(.058,0,0))
+        self.horn={x=hx,y=hy,width=(edge-hx)*2}
+        local px,py=onGlass(Vector3(-.75,1.17,2.43))
+        self.hud={x=px,y=py}
     end
     for i,m in ipairs(self.mirrors) do
         local s=i-2
@@ -183,7 +195,7 @@ function View:layout(mode,prefs)
         local mpitch=-math.deg(math.asin(ny))
         m.frame.rotation=Quaternion(mpitch,myaw,0)
 
-        local angle=middle and 6+prefs.center*2 or 19+prefs[i==1 and "left" or "right"]*3
+        local angle=middle and 6+prefs.center*2 or 6+prefs[i==1 and "left" or "right"]*3
         -- Approximate the change in reflected elevation when the seat moves.
         local eyeDistance=middle and 1.65 or 1.34
         m.node.rotation=Quaternion(angle+math.deg(math.atan(shift/eyeDistance)),180-s*17,0)
@@ -215,7 +227,9 @@ function View:layout(mode,prefs)
 end
 
 function View:update(g,mode,prefs,map)
-    self.car.position=Vector3(g.x,0,-g.z)
+    self.city(g)
+    local shake=g.shake or 0
+    self.car.position=Vector3(g.x,shake*.12*math.sin(g.time*65),-g.z)
     self.car.rotation=Quaternion(0,-math.deg(g.yaw),0)
     self.updateCabin(g,mode)
     local changed=self.mode~=mode or self.width~=graphics.width or self.height~=graphics.height
@@ -242,7 +256,7 @@ function View:update(g,mode,prefs,map)
         local interval=m.middle and (moving and 1/15 or 1/10) or 1/20
         if started and not m.middle then m.elapsed=i==1 and interval-dt or 0 end
         m.elapsed=math.min((m.elapsed or 0)+dt,interval+dt)
-        local due=(m.middle or moving) and m.elapsed+.00001>=interval
+        local due=(m.middle or moving or g.road) and m.elapsed+.00001>=interval
         local force=changed or stopped or mode==i
         local ready=self.frame>=i+2 or mode==i
         if m.visible and ready and (not m.lastRefresh or force or due) then
@@ -251,12 +265,12 @@ function View:update(g,mode,prefs,map)
             m.elapsed=force and (i-1)*interval/3 or math.max(0,m.elapsed-interval)
         end
     end
-    self.feedElapsed=math.min((self.feedElapsed or 0)+dt,1/30+dt)
-    if (mode==0 or mode==4) and self.frame>=2 and
-        (not self.feedRefresh or changed or stopped or moving and self.feedElapsed+.00001>=1/30) then
+    self.feedElapsed=math.min((self.feedElapsed or 0)+dt,1/20+dt)
+    if (mode==0 or mode==4) and self.frame>=6 and
+        (not self.feedRefresh or changed or stopped or self.feedElapsed+.00001>=1/20) then
         self.feed.renderSurface:QueueUpdate()
         self.feedRefresh=self.frame
-        self.feedElapsed=math.max(0,self.feedElapsed-1/30)
+        self.feedElapsed=math.max(0,self.feedElapsed-1/20)
     end
 end
 
